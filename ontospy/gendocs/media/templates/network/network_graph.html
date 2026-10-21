@@ -1,0 +1,226 @@
+{% extends "network/network_base.html" %}
+
+{# The 2D network (backlog #28): sigma.js draws with WebGL, ForceAtlas2 lays the graph out
+   in a web worker. It starts from a tree layout (network/js_network_common.html): the
+   classes as a radial tree, each class's instances in a disc next to it. The graph holds
+   only what the filters show, so the layout runs on that alone. #}
+
+{% block extra_controls %}
+		<fieldset>
+			<button type="button" id="layout-run" title="ForceAtlas2, in the background">Run layout</button>
+			<button type="button" id="layout-reset" title="Back to the tree layout">Tree layout</button>
+			<button type="button" id="zoom-fit" title="Zoom to show everything">Fit</button>
+		</fieldset>
+{% endblock extra_controls %}
+
+{% block extra_footer %}
+	Visualization developed with <a class="greylink" href="https://www.sigmajs.org/" target="_blank">sigma.js</a> and <a class="greylink" href="https://graphology.github.io/" target="_blank">graphology</a>.
+{% endblock extra_footer %}
+
+{% block network_javascript %}
+
+<script type="text/javascript" src="{{STATIC_URL}}libs/sigma-v3/sigma-bundle.min.js"></script>
+
+<script type="text/javascript">
+
+	// ---- positions: kept here across rebuilds of the graph, so that filtering doesn't
+	// move what stays on screen
+
+	var pos = new Float32Array(NN * 2);
+
+	function treeLayout() {
+		pos = netTreeLayout2D();
+	}
+
+	// ---- the graph, rebuilt from the filters
+
+	var graph = new graphology.Graph({multi: true, type: "directed", allowSelfLoops: true});
+	var sizes = new Float32Array(NN);
+	(function() {
+		for (var c = 0; c < NC; c++) {
+			sizes[c] = Math.min(12, 5 + 1.2 * Math.log2(1 + classInstances[c].length + NET_TREE.kids[c].length));
+		}
+		var s = NI > 20000 ? 1.2 : NI > 2000 ? 1.8 : 2.5;
+		for (var n = NC; n < NN; n++) sizes[n] = s;
+	})();
+	var EDGE_SIZES = {sub: 1, type: 0.5, link: 0.8, dr: 0.8};
+
+	function savePositions() {
+		graph.forEachNode(function(key, a) {
+			var n = +key;
+			pos[2 * n] = a.x; pos[2 * n + 1] = a.y;
+		});
+	}
+
+	function buildGraph() {
+		savePositions();
+		graph.clear();
+		for (var n = 0; n < NN; n++) {
+			if (!netVisible[n]) continue;
+			graph.addNode(n, {
+				x: pos[2 * n], y: pos[2 * n + 1], size: sizes[n], label: nodeLabel(n),
+				color: isClass(n) ? NET_COLORS["class"] : NET_COLORS.instance,
+				zIndex: isClass(n) ? 1 : 0
+			});
+		}
+		netForEachEdge(function(kind, s, t, p) {
+			graph.addEdge(s, t, {
+				kind: kind, prop: p, color: NET_COLORS[kind], size: EDGE_SIZES[kind],
+				label: p >= 0 ? propLabel(p) : (kind === "sub" ? "subClassOf" : "type")
+			});
+		});
+	}
+
+	// ---- highlighting: the selected (or hovered) node and its neighbours
+
+	var selected = null, hovered = null, highlight = null;
+
+	function updateHighlight() {
+		var n = hovered !== null ? hovered : selected;
+		highlight = null;
+		if (n !== null && graph.hasNode(n)) {
+			highlight = new Set(graph.neighbors(n));
+			highlight.add(String(n));
+		}
+		renderer.refresh({skipIndexation: true});
+	}
+
+	var container = document.getElementById("the_graph");
+	var renderer = new Sigma(graph, container, {
+		defaultEdgeType: "line",
+		hideEdgesOnMove: NN > 20000,
+		labelRenderedSizeThreshold: 5,
+		labelDensity: 0.4,
+		labelGridCellSize: 120,
+		labelFont: "Helvetica Neue, Helvetica, Arial, sans-serif",
+		zIndex: true,
+		minCameraRatio: 0.005,
+		maxCameraRatio: 20,
+		nodeReducer: function(key, data) {
+			if (!highlight) return data;
+			var res = Object.assign({}, data);
+			if (highlight.has(key)) {
+				res.zIndex = 2;
+				res.forceLabel = true;
+				if (key === String(selected) || key === String(hovered)) res.highlighted = true;
+			} else {
+				res.color = "#e3e3e3";
+				res.label = "";
+				res.zIndex = 0;
+			}
+			return res;
+		},
+		edgeReducer: function(key, data) {
+			if (!highlight) return data;
+			var ext = graph.extremities(key);
+			if (highlight.has(ext[0]) && highlight.has(ext[1]) &&
+				(ext[0] === String(hovered !== null ? hovered : selected) || ext[1] === String(hovered !== null ? hovered : selected))) {
+				return Object.assign({}, data, {size: Math.max(1.5, data.size * 2), zIndex: 1});
+			}
+			return Object.assign({}, data, {hidden: true});
+		}
+	});
+
+	renderer.on("enterNode", function(e) {
+		hovered = +e.node;
+		container.style.cursor = "pointer";
+		updateHighlight();
+	});
+	renderer.on("leaveNode", function() {
+		hovered = null;
+		container.style.cursor = "";
+		updateHighlight();
+	});
+	renderer.on("clickNode", function(e) {
+		selected = +e.node;
+		updateHighlight();
+		netOpen(+e.node);
+	});
+	renderer.on("clickStage", function() {
+		netSelect(-1);
+	});
+
+	// called by search and by the links in the side panel
+	function netSelect(n) {
+		if (n < 0 || !graph.hasNode(n)) {
+			selected = null;
+			updateHighlight();
+			return;
+		}
+		selected = n;
+		updateHighlight();
+		var d = renderer.getNodeDisplayData(String(n));
+		if (d) renderer.getCamera().animate({x: d.x, y: d.y, ratio: Math.min(renderer.getCamera().ratio, 0.3)}, {duration: 500});
+	}
+
+	// ---- layout
+
+	var layout = null, layoutTimer = null;
+	var runButton = document.getElementById("layout-run");
+
+	function stopLayout() {
+		if (layout) { layout.kill(); layout = null; }
+		clearTimeout(layoutTimer);
+		runButton.textContent = "Run layout";
+		updateStatus();
+	}
+
+	function startLayout(seconds) {
+		stopLayout();
+		if (graph.order < 2) return;
+		var settings = forceAtlas2.inferSettings(graph);
+		settings.barnesHutOptimize = graph.order > 1000;
+		settings.adjustSizes = false;
+		settings.slowDown = 1 + Math.log10(graph.order);
+		layout = new FA2Layout(graph, {settings: settings});
+		layout.start();
+		runButton.textContent = "Stop layout";
+		netSetStatus(netStatusCounts() + " Laying out...");
+		if (seconds) layoutTimer = setTimeout(stopLayout, seconds * 1000);
+	}
+
+	runButton.addEventListener("click", function() {
+		if (layout) stopLayout(); else startLayout(0);
+	});
+	document.getElementById("layout-reset").addEventListener("click", function() {
+		stopLayout();
+		treeLayout();
+		graph.forEachNode(function(key) {
+			var n = +key;
+			graph.mergeNodeAttributes(key, {x: pos[2 * n], y: pos[2 * n + 1]});
+		});
+		renderer.getCamera().animatedReset({duration: 300});
+	});
+	document.getElementById("zoom-fit").addEventListener("click", function() {
+		renderer.getCamera().animatedReset({duration: 300});
+	});
+
+	function updateStatus() {
+		netSetStatus(netStatusCounts() + (graph.order > 20000 ? " Edges are hidden while moving." : ""));
+	}
+
+	// a short layout after each change, longer for bigger graphs
+	function autoLayout() {
+		var n = graph.order;
+		if (n > 1 && n <= 100000) startLayout(Math.min(20, 3 + n / 2000));
+	}
+
+	function netRedraw() {
+		stopLayout();
+		selected = null; hovered = null; highlight = null;
+		buildGraph();
+		renderer.refresh();
+		renderer.getCamera().animatedReset({duration: 300});
+		updateStatus();
+		autoLayout();
+	}
+
+	treeLayout();
+	buildGraph();
+	renderer.refresh();
+	updateStatus();
+	autoLayout();
+
+</script>
+
+{% endblock network_javascript %}

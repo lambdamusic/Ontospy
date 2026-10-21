@@ -1,0 +1,15 @@
+{
+  "name": "ontospy-viz-libs",
+  "private": true,
+  "description": "Builds the JavaScript bundles of the network visualizations (see build.sh)",
+  "dependencies": {
+    "graphology": "0.26.0",
+    "graphology-layout-forceatlas2": "0.10.1",
+    "sigma": "3.0.3",
+    "three": "0.186.1",
+    "d3-force-3d": "3.0.6"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

@@ -1,0 +1,401 @@
+{# What the network visualizations share (backlog #28): decoding NETWORK_DATA (see
+   gendocs/network_data.py), the neighbours of each node, a tree layout of the classes with
+   their instances in a cloud next to each class, the filters of the bar above the graph,
+   search, and the side panel of an instance. The page that includes it defines
+   netRedraw() (called when the filters change) and netSelect(n) (a node chosen by search
+   or in the panel). Nodes are numbers: the classes first, then the instances. #}
+
+<script type="text/javascript">
+
+	var ND = NETWORK_DATA;
+	var NC = ND.classes.length,
+		NI = ND.instances.length,
+		NN = NC + NI;
+
+	var NET_COLORS = {
+		"class": "#c0392b",
+		"instance": "#2e86c1",
+		"sub": "#7f8c8d",
+		"type": "#aab7b8",
+		"link": "#16a085",
+		"dr": "#e67e22"
+	};
+
+	function isClass(n) { return n < NC; }
+	function nodeLabel(n) { return n < NC ? ND.classes[n][1] : ND.instances[n - NC][0]; }
+	function nodeName(n) { return n < NC ? ND.classes[n][2] : (ND.instances[n - NC][1] || ND.instances[n - NC][0]); }
+	function propLabel(p) { return ND.props[p][2]; }
+
+	// ---- neighbours of each node
+
+	var classParents = [], classChildren = [], classInstances = [], nodeTypes = [],
+		linksOut = [], linksIn = [];
+	(function() {
+		var i;
+		for (i = 0; i < NC; i++) {
+			classParents.push([]); classChildren.push([]); classInstances.push([]);
+		}
+		for (i = 0; i < NN; i++) {
+			nodeTypes.push(null); linksOut.push(null); linksIn.push(null);
+		}
+		for (i = 0; i < ND.sub.length; i += 2) {
+			classParents[ND.sub[i]].push(ND.sub[i + 1]);
+			classChildren[ND.sub[i + 1]].push(ND.sub[i]);
+		}
+		for (i = 0; i < ND.type.length; i += 2) {
+			var n = ND.type[i], c = ND.type[i + 1];
+			(nodeTypes[n] = nodeTypes[n] || []).push(c);
+			classInstances[c].push(n);
+		}
+		for (i = 0; i < ND.link.length; i += 3) {
+			var s = ND.link[i], o = ND.link[i + 1], p = ND.link[i + 2];
+			(linksOut[s] = linksOut[s] || []).push(o, p);
+			(linksIn[o] = linksIn[o] || []).push(s, p);
+		}
+	})();
+
+	// ---- a tree of the classes: each class under its first parent, so that it's drawn once
+	// (backlog #45), the classes with no parent (or in a cycle) under a root
+
+	var NET_TREE = (function() {
+		var parent = new Int32Array(NC).fill(-1),
+			depth = new Int32Array(NC).fill(-1),
+			kids = [], roots = [], order = [], i;
+		for (i = 0; i < NC; i++) kids.push([]);
+		for (i = 0; i < NC; i++) {
+			if (!classParents[i].length) { roots.push(i); depth[i] = 0; }
+		}
+		// breadth first, so each class goes under the parent nearest the top
+		var queue = roots.slice(), q = 0;
+		function visit() {
+			while (q < queue.length) {
+				var c = queue[q++];
+				order.push(c);
+				classChildren[c].forEach(function(k) {
+					if (depth[k] < 0) {
+						depth[k] = depth[c] + 1; parent[k] = c; kids[c].push(k); queue.push(k);
+					}
+				});
+			}
+		}
+		visit();
+		for (i = 0; i < NC; i++) {  // classes only reachable through a cycle
+			if (depth[i] < 0) { depth[i] = 0; roots.push(i); queue.push(i); visit(); }
+		}
+		// a class's weight: room for itself, its instances' cloud and its subclasses
+		var weight = new Float64Array(NC), instancesBelow = new Int32Array(NC);
+		for (i = order.length - 1; i >= 0; i--) {
+			var c = order[i];
+			instancesBelow[c] += classInstances[c].length;
+			weight[c] += 1 + Math.sqrt(classInstances[c].length);
+			if (parent[c] >= 0) {
+				weight[parent[c]] += weight[c];
+				instancesBelow[parent[c]] += instancesBelow[c];
+			}
+		}
+		var maxDepth = 0;
+		for (i = 0; i < NC; i++) maxDepth = Math.max(maxDepth, depth[i]);
+		return {parent: parent, depth: depth, kids: kids, roots: roots, order: order,
+			weight: weight, instancesBelow: instancesBelow, maxDepth: maxDepth};
+	})();
+
+	// each class gets a slice [from, to] of the interval [0, 1], in proportion to its weight,
+	// inside its parent's; its position is the middle of its slice
+	function netTreeSlices() {
+		var from = new Float64Array(NC), to = new Float64Array(NC), total = 0;
+		NET_TREE.roots.forEach(function(r) { total += NET_TREE.weight[r]; });
+		var start = 0;
+		// iteratively, as deep hierarchies would overflow the stack
+		var stack = [];
+		NET_TREE.roots.forEach(function(r) {
+			var span = NET_TREE.weight[r] / total;
+			stack.push([r, start, start + span]);
+			start += span;
+		});
+		while (stack.length) {
+			var t = stack.pop(), c = t[0], a = t[1], b = t[2];
+			from[c] = a; to[c] = b;
+			var w = NET_TREE.weight[c], x = a + (b - a) * (1 + Math.sqrt(classInstances[c].length)) / w;
+			NET_TREE.kids[c].forEach(function(k) {
+				var span = (b - a) * NET_TREE.weight[k] / w;
+				stack.push([k, x, x + span]);
+				x += span;
+			});
+		}
+		return {from: from, to: to};
+	}
+
+	// the instances placed with their first class: k points of a sunflower (phyllotaxis)
+	// disc of radius ~ sqrt(k), returned as [x, y] offsets, the first ones at the centre
+	var GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+	function sunflower(i, spacing) {
+		var r = spacing * Math.sqrt(i + 0.5), a = i * GOLDEN_ANGLE;
+		return [r * Math.cos(a), r * Math.sin(a)];
+	}
+
+	// instances grouped by the class they are placed with (their first one); instances
+	// with no class of the model go in a group of their own
+	var NET_GROUPS = (function() {
+		var groups = {};
+		for (var n = NC; n < NN; n++) {
+			var c = nodeTypes[n] ? nodeTypes[n][0] : -1;
+			(groups[c] = groups[c] || []).push(n);
+		}
+		return groups;
+	})();
+
+	// the tree layout in 2D, as [x0, y0, x1, y1, ...]: the classes as a radial tree, a
+	// circle per level; the instances of each class in a disc just beyond it, away from the
+	// centre
+	function netTreeLayout2D() {
+		var pos = new Float32Array(NN * 2), slices = netTreeSlices(), spacing = 4, c;
+		// the circles of the tree far enough apart for the biggest cloud of instances
+		var biggest = 0;
+		Object.keys(NET_GROUPS).forEach(function(k) { biggest = Math.max(biggest, NET_GROUPS[k].length); });
+		var R = Math.max(100, 1.5 * spacing * Math.sqrt(biggest));
+		var angle = new Float64Array(NC);
+		for (c = 0; c < NC; c++) {
+			angle[c] = 2 * Math.PI * (slices.from[c] + slices.to[c]) / 2;
+			// several roots go on a circle of their own, rather than all at the centre
+			var r = (NET_TREE.depth[c] + (NET_TREE.roots.length > 1 ? 1 : 0)) * R;
+			pos[2 * c] = r * Math.cos(angle[c]);
+			pos[2 * c + 1] = r * Math.sin(angle[c]);
+		}
+		Object.keys(NET_GROUPS).forEach(function(key) {
+			var c = +key, group = NET_GROUPS[key], cx = 0, cy = 0, ux = 1, uy = 0;
+			var cloud = spacing * Math.sqrt(group.length);
+			if (c >= 0) {
+				cx = pos[2 * c]; cy = pos[2 * c + 1];
+				ux = Math.cos(angle[c]); uy = Math.sin(angle[c]);
+			}
+			var ox = cx + ux * (R * 0.4 + cloud), oy = cy + uy * (R * 0.4 + cloud);
+			group.forEach(function(n, i) {
+				var p = sunflower(i, spacing);
+				pos[2 * n] = ox + p[0];
+				pos[2 * n + 1] = oy + p[1];
+			});
+		});
+		return pos;
+	}
+
+	// ---- filters
+
+	var netState = {};
+	var netVisible = new Uint8Array(NN);
+
+	function netReadFilters() {
+		function on(id) { return document.getElementById(id).checked; }
+		var focus = document.getElementById("focus-class").value;
+		netState = {
+			classes: on("show-classes"),
+			instances: on("show-instances"),
+			edges: {sub: on("edge-sub"), type: on("edge-type"), link: on("edge-link"), dr: on("edge-dr")},
+			focus: focus === "" ? null : +focus,
+			neighbours: on("focus-neighbours")
+		};
+		netComputeVisible();
+	}
+
+	function netComputeVisible() {
+		var vis = netVisible, n, i;
+		vis.fill(0);
+		if (netState.focus === null) {
+			vis.fill(1);
+		} else {
+			// the class, its subclasses (all of them, not only the tree's) and their instances
+			var stack = [netState.focus];
+			while (stack.length) {
+				var c = stack.pop();
+				if (vis[c]) continue;
+				vis[c] = 1;
+				classInstances[c].forEach(function(x) { vis[x] = 1; });
+				classChildren[c].forEach(function(k) { if (!vis[k]) stack.push(k); });
+			}
+			if (netState.neighbours) {
+				var add = [];
+				netForEachEdge(function(kind, s, t) {
+					if (vis[s] && !vis[t]) add.push(t);
+					else if (vis[t] && !vis[s]) add.push(s);
+				}, true);
+				add.forEach(function(x) { vis[x] = 1; });
+			}
+		}
+		if (!netState.classes) for (n = 0; n < NC; n++) vis[n] = 0;
+		if (!netState.instances) for (n = NC; n < NN; n++) vis[n] = 0;
+		var count = 0;
+		for (i = 0; i < NN; i++) count += vis[i];
+		netState.visibleCount = count;
+		document.getElementById("net-empty").style.display = count ? "none" : "flex";
+	}
+
+	// calls f(kind, source, target, prop) for each edge whose kind is shown (all edges if
+	// allNodes, else only those whose two ends are visible); prop is -1 for sub and type
+	function netForEachEdge(f, allNodes) {
+		var e = netState.edges, vis = netVisible, i, d;
+		if (e.sub) for (i = 0, d = ND.sub; i < d.length; i += 2)
+			if (allNodes || (vis[d[i]] && vis[d[i + 1]])) f("sub", d[i], d[i + 1], -1);
+		if (e.type) for (i = 0, d = ND.type; i < d.length; i += 2)
+			if (allNodes || (vis[d[i]] && vis[d[i + 1]])) f("type", d[i], d[i + 1], -1);
+		if (e.link) for (i = 0, d = ND.link; i < d.length; i += 3)
+			if (allNodes || (vis[d[i]] && vis[d[i + 1]])) f("link", d[i], d[i + 1], d[i + 2]);
+		if (e.dr) for (i = 0, d = ND.dr; i < d.length; i += 3)
+			if (allNodes || (vis[d[i]] && vis[d[i + 1]])) f("dr", d[i], d[i + 1], d[i + 2]);
+	}
+
+	function netSetStatus(text) {
+		document.getElementById("net-status-text").textContent = text;
+	}
+
+	function netStatusCounts() {
+		var edges = 0;
+		netForEachEdge(function() { edges++; });
+		return netState.visibleCount.toLocaleString() + " nodes, " + edges.toLocaleString() + " edges shown.";
+	}
+
+	(function() {
+		// the focus menu: the classes by name, with the number of instances below them
+		var select = document.getElementById("focus-class");
+		var byName = [];
+		for (var c = 0; c < NC; c++) byName.push(c);
+		byName.sort(function(a, b) { return nodeLabel(a).localeCompare(nodeLabel(b)); });
+		var frag = document.createDocumentFragment();
+		byName.forEach(function(c) {
+			var o = document.createElement("option");
+			o.value = c;
+			var below = NET_TREE.instancesBelow[c];
+			o.textContent = nodeName(c) + (below ? " (" + below.toLocaleString() + ")" : "");
+			frag.appendChild(o);
+		});
+		select.appendChild(frag);
+
+		// search suggestions: the classes, and the instances if there aren't too many
+		var list = document.getElementById("net-search-list");
+		frag = document.createDocumentFragment();
+		var max = Math.min(NN, NC + 5000);
+		for (var n = 0; n < max; n++) {
+			var opt = document.createElement("option");
+			opt.value = nodeLabel(n);
+			frag.appendChild(opt);
+		}
+		list.appendChild(frag);
+
+		var ids = ["show-classes", "show-instances", "edge-sub", "edge-type", "edge-link",
+			"edge-dr", "focus-class", "focus-neighbours"];
+		ids.forEach(function(id) {
+			document.getElementById(id).addEventListener("change", function() {
+				netReadFilters();
+				netRedraw();
+			});
+		});
+		// domain -> range edges are many on some ontologies (schema.org: 10,000): shown
+		// from the start only when they are few
+		document.getElementById("edge-dr").checked = ND.dr.length / 3 <= 2000;
+
+		var search = document.getElementById("net-search");
+		search.addEventListener("change", function() {
+			var q = search.value.trim().toLowerCase();
+			if (!q) return;
+			var found = -1, n;
+			for (n = 0; n < NN && found < 0; n++) {
+				if (nodeLabel(n).toLowerCase() === q || nodeName(n).toLowerCase() === q) found = n;
+			}
+			for (n = 0; n < NN && found < 0; n++) {
+				if (nodeLabel(n).toLowerCase().indexOf(q) >= 0) found = n;
+			}
+			if (found < 0) {
+				netSetStatus("Nothing found for \"" + search.value + "\".");
+				return;
+			}
+			if (!netVisible[found]) {  // shown again with the whole graph
+				document.getElementById("focus-class").value = "";
+				document.getElementById(isClass(found) ? "show-classes" : "show-instances").checked = true;
+				netReadFilters();
+				netRedraw();
+			}
+			netSelect(found);
+			netOpen(found);
+		});
+	})();
+
+	// ---- the side panel: a class opens its div (shared/d3_hiddendivs.html), with its
+	// instances added; an instance gets a div made from the data
+
+	var NET_PANEL_MAX = 200;
+
+	function netLink(n) {
+		var css = isClass(n) ? "class" : "inst";
+		return "<a href=\"javascript:netOpen(" + n + ", true);\" class='" + css + "' title='" +
+			escapeHtml(nodeName(n)) + "'>" + escapeHtml(nodeLabel(n)) + "</a>";
+	}
+
+	function netLinkList(pairs, outgoing) {
+		var html = "", shown = 0;
+		for (var i = 0; i < pairs.length && shown < NET_PANEL_MAX; i += 2, shown++) {
+			var prop = "<code>" + escapeHtml(propLabel(pairs[i + 1])) + "</code>";
+			html += "<li>" + (outgoing ? prop + " &rarr; " + netLink(pairs[i]) : netLink(pairs[i]) + " &rarr; " + prop) + "</li>";
+		}
+		if (pairs.length / 2 > NET_PANEL_MAX) {
+			html += "<li class='text-muted'>and " + (pairs.length / 2 - NET_PANEL_MAX).toLocaleString() + " more</li>";
+		}
+		return "<ul class='net-list'>" + html + "</ul>";
+	}
+
+	function netInstanceHtml(n) {
+		var inst = ND.instances[n - NC], uri = inst[1];
+		var html = "<h3>" + escapeHtml(inst[0]) + "</h3><p class='text-muted'>Instance</p>";
+		html += "<p><b class='section-title'>URI: </b>" + (uri ? "<code>" + escapeHtml(uri) + "</code>" : "<i>a blank node</i>") + "</p>";
+		var types = nodeTypes[n] || [];
+		html += "<p><b class='section-title'>Instance of: </b>" + (types.map(netLink).join(" | ") || "<i>no class of the model</i>") + "</p>";
+		if (linksOut[n]) html += "<b class='section-title'>Links to (" + (linksOut[n].length / 2).toLocaleString() + "):</b>" + netLinkList(linksOut[n], true);
+		if (linksIn[n]) html += "<b class='section-title'>Linked from (" + (linksIn[n].length / 2).toLocaleString() + "):</b>" + netLinkList(linksIn[n], false);
+		if (!linksOut[n] && !linksIn[n]) html += "<p class='text-muted'>No links to or from other instances.</p>";
+		return html;
+	}
+
+	function netClassExtraHtml(c) {
+		var inst = classInstances[c], html = "<hr><p class='net-focus'><a href=\"javascript:netFocusClass(" + c + ");\" class='greylink'>Focus the graph on this class</a></p>";
+		if (!inst.length) return html;
+		html += "<b class='section-title'>Instances (" + inst.length.toLocaleString() + "):</b><ul class='net-list'>";
+		inst.slice(0, NET_PANEL_MAX).forEach(function(n) { html += "<li>" + netLink(n) + "</li>"; });
+		if (inst.length > NET_PANEL_MAX) html += "<li class='text-muted'>and " + (inst.length - NET_PANEL_MAX).toLocaleString() + " more</li>";
+		return html + "</ul>";
+	}
+
+	// opens a node in the side panel; select: also select it in the graph
+	function netOpen(n, select) {
+		var id;
+		if (isClass(n)) {
+			id = String(ND.classes[n][0]);
+			var div = document.getElementById(id);
+			if (div && !div.getAttribute("data-net")) {
+				div.setAttribute("data-net", "1");
+				div.insertAdjacentHTML("beforeend", netClassExtraHtml(n));
+			}
+		} else {
+			id = "net-inst-" + n;
+			if (!document.getElementById(id)) {
+				var d = document.createElement("div");
+				d.id = id;
+				d.innerHTML = netInstanceHtml(n);
+				document.getElementById("net-divs").appendChild(d);
+			}
+		}
+		showpanel(id);
+		if (select) netSelect(n);
+	}
+
+	function netFocusClass(c) {
+		document.getElementById("focus-class").value = c;
+		netReadFilters();
+		netRedraw();
+	}
+
+	document.addEventListener("keydown", function(e) {
+		if (e.key === "Escape" && typeof netSelect === "function" && !document.body.classList.contains("panel-open")) {
+			netSelect(-1);
+		}
+	});
+
+	netReadFilters();
+
+</script>

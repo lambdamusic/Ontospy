@@ -1,0 +1,186 @@
+{% extends "shared/d3_base.html" %}
+
+{# The base page of the network visualizations (backlog #28): the classes (T-box) and their
+   instances (A-box) as one graph, with a bar of filters above it. The data is in
+   network-data.js, next to the page; network/js_network_common.html decodes it, and the
+   page that extends this one draws it (2D with sigma.js, or 3D with three.js). #}
+
+{% block custom_css %}
+<style type="text/css">
+
+	body {
+		margin: 0 1.5em 1em 1.5em;
+	}
+
+	h1.title {
+		margin: 12px 0 0 0;
+		font-size: 22px;
+	}
+
+	hr {
+		margin: 10px 0;
+	}
+
+	.net-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px 18px;
+		font-size: 13px;
+		margin-bottom: 8px;
+	}
+
+	.net-bar fieldset {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 10px;
+		border: none;
+		margin: 0;
+		padding: 0;
+	}
+
+	.net-bar legend {
+		float: left;
+		padding: 0 4px 0 0;
+		color: grey;
+		font-size: 12px;
+	}
+
+	.net-bar label {
+		white-space: nowrap;
+		cursor: pointer;
+	}
+
+	.net-bar input[type=search], .net-bar select {
+		font-size: 13px;
+		padding: 2px 4px;
+		max-width: 260px;
+	}
+
+	.net-bar button {
+		font-size: 13px;
+		padding: 2px 8px;
+		cursor: pointer;
+	}
+
+	.swatch {
+		display: inline-block;
+		width: 10px;
+		height: 10px;
+		border-radius: 50%;
+		margin-right: 3px;
+		vertical-align: -1px;
+	}
+
+	.swatch.line {
+		width: 14px;
+		height: 3px;
+		border-radius: 0;
+		vertical-align: 3px;
+	}
+
+	#net-status {
+		color: grey;
+		font-size: 12px;
+		margin-bottom: 6px;
+		min-height: 15px;
+	}
+
+	#net-status b {
+		color: #222;
+		font-weight: normal;
+	}
+
+	#the_graph {
+		position: relative;
+		height: calc(100vh - 175px);
+		min-height: 360px;
+		border: 1px solid #ddd;
+		background: #fcfcfc;
+		overflow: hidden;
+	}
+
+	#net-empty {
+		position: absolute;
+		inset: 0;
+		display: none;
+		align-items: center;
+		justify-content: center;
+		color: grey;
+		pointer-events: none;
+	}
+
+	.net-list {
+		font-size: 12px;
+		margin: 4px 0 12px 0;
+		padding-left: 18px;
+	}
+
+	.net-list li {
+		margin: 2px 0;
+	}
+
+	a.inst {
+		color: #1f618d;
+	}
+
+	.net-focus {
+		font-size: 12px;
+	}
+
+</style>
+{% endblock custom_css %}
+
+
+{% block main_content %}
+
+	<div class="net-bar">
+		<fieldset>
+			<legend>Show</legend>
+			<label><input type="checkbox" id="show-classes" checked> <span class="swatch" style="background: #c0392b"></span>Classes ({{TOTAL_CLASSES}})</label>
+			<label><input type="checkbox" id="show-instances" checked> <span class="swatch" style="background: #2e86c1"></span>Instances ({{SHOWN_INSTANCES}})</label>
+		</fieldset>
+		<fieldset>
+			<legend>Edges</legend>
+			<label title="rdfs:subClassOf, class to class"><input type="checkbox" id="edge-sub" checked> <span class="swatch line" style="background: #7f8c8d"></span>subClassOf</label>
+			<label title="rdf:type, instance to class"><input type="checkbox" id="edge-type" checked> <span class="swatch line" style="background: #aab7b8"></span>type</label>
+			<label title="Instance to instance, through a property"><input type="checkbox" id="edge-link" checked> <span class="swatch line" style="background: #16a085"></span>instance links</label>
+			<label title="A property's domain to its range, class to class"><input type="checkbox" id="edge-dr"> <span class="swatch line" style="background: #e67e22"></span>domain &rarr; range</label>
+		</fieldset>
+		<fieldset>
+			<legend>Focus</legend>
+			<select id="focus-class" title="Show a class, its subclasses and their instances">
+				<option value="">The whole graph</option>
+			</select>
+			<label title="Also show what the focused nodes link to"><input type="checkbox" id="focus-neighbours"> + neighbours</label>
+		</fieldset>
+		<fieldset>
+			<input type="search" id="net-search" placeholder="Find a class or instance" list="net-search-list">
+			<datalist id="net-search-list"></datalist>
+		</fieldset>
+		{% block extra_controls %}{% endblock extra_controls %}
+	</div>
+
+	<div id="net-status">
+		{% if SHOWN_INSTANCES < TOTAL_INSTANCES %}<b>{{SHOWN_INSTANCES}} of {{TOTAL_INSTANCES}} instances shown</b> (a sample across the classes). {% endif %}
+		<span id="net-status-text"></span>
+	</div>
+
+	<div id="the_graph"><div id="net-empty">Nothing to show with these filters.</div></div>
+
+	{# the panels of the instances, made when one is opened #}
+	<div id="net-divs" class="hidden"></div>
+
+{% endblock main_content %}
+
+
+{% block the_javascript %}
+
+	<script type="text/javascript" src="network-data.js"></script>
+
+	{% include "network/js_network_common.html" %}
+
+	{% block network_javascript %}{% endblock network_javascript %}
+
+{% endblock the_javascript %}
