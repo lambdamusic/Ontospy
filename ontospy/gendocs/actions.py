@@ -114,7 +114,8 @@ def select_visualization(n):
         if str(n).strip() in (str(number), viz_id):
             printDebug(
                 "The '%s' visualization was removed in Ontospy %s. The interactive ones "
-                "left are 4 (d3-dendogram), 5 (d3-bubble-chart) and 6 (d3-pack-hierarchy):"
+                "left are 4 (d3-dendogram), 5 (d3-bubble-chart), 6 (d3-pack-hierarchy), 11 "
+                "(network-graph) and 12 (network-3d):"
                 % (title, REMOVED_IN), "red")
             show_types()
             raise SystemExit(1)
@@ -160,6 +161,14 @@ def build_visualization(g, viz_index, path=None, title="", theme="", empty_folde
 
     elif this_viz['ID'] == "d3-pack-hierarchy":
         from .viz.viz_d3pack_hierarchy import Dataviz
+        v = Dataviz(g, title)
+
+    elif this_viz['ID'] == "network-graph":
+        from .viz.viz_network_graph import Dataviz
+        v = Dataviz(g, title)
+
+    elif this_viz['ID'] == "network-3d":
+        from .viz.viz_network_3d import Dataviz
         v = Dataviz(g, title)
 
     else:

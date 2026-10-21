@@ -28,6 +28,8 @@ VIZ_CLASSES = {
 	"d3-dendogram": ("viz_d3dendogram", "Dataviz"),
 	"d3-bubble-chart": ("viz_d3bubble_chart", "Dataviz"),
 	"d3-pack-hierarchy": ("viz_d3pack_hierarchy", "Dataviz"),
+	"network-graph": ("viz_network_graph", "Dataviz"),
+	"network-3d": ("viz_network_3d", "Dataviz"),
 }
 
 
@@ -59,9 +61,12 @@ def test_build_with_individuals(pizza, viz_index, viz_id, tmp_path):
 
 
 def test_kept_visualizations():
-	"""#25: the six kept, with their --type numbers unchanged"""
+	"""#25: the six kept, with their --type numbers unchanged; #28: the network vizs
+	after them, as 11 and 12"""
+	from ..gendocs.actions import viz_number
 	assert [v for _, v in VIZ_TYPES] == ["html-simple", "html-complex", "markdown",
-		"d3-dendogram", "d3-bubble-chart", "d3-pack-hierarchy"]
+		"d3-dendogram", "d3-bubble-chart", "d3-pack-hierarchy", "network-graph", "network-3d"]
+	assert [viz_number(n) for n, _ in VIZ_TYPES] == [1, 2, 3, 4, 5, 6, 11, 12]
 
 
 @pytest.mark.parametrize("choice,expected", [("1", 0), ("6", 5), (4, 3), (" 2 ", 1),
@@ -71,7 +76,7 @@ def test_select_visualization(choice, expected):
 	assert select_visualization(choice) == expected
 
 
-@pytest.mark.parametrize("choice", ["0", "-1", "11", "x", "", "d3-nope"])
+@pytest.mark.parametrize("choice", ["0", "-1", "13", "x", "", "d3-nope"])
 def test_select_visualization_invalid(choice, capsys):
 	"""#25: 0 and -1 used to pick the last vizs, by indexing the list from the end"""
 	with pytest.raises(SystemExit) as e:
@@ -91,7 +96,7 @@ def test_select_removed_visualization(choice, capsys):
 
 def test_ask_visualization_rejects_zero(monkeypatch):
 	"""#25: the interactive menu had the same bug: 0 picked the last viz"""
-	answers = iter(["0", "11", "4"])
+	answers = iter(["0", "13", "4"])
 	monkeypatch.setattr("builtins.input", lambda prompt="": next(answers))
 	assert ask_visualization() == 3
 
@@ -419,12 +424,12 @@ def test_viz_numbers(monkeypatch):
 	"""#21: a new viz can take a number above 10 (CONFIG.py), so that the numbers of the
 	vizs removed in 2.6 still fail with a message rather than picking the new one"""
 	from ..gendocs import actions
-	vizs = actions.VISUALIZATIONS_LIST + [{"ID": "new-viz", "Title": "New", "Number": 11}]
+	vizs = actions.VISUALIZATIONS_LIST + [{"ID": "new-viz", "Title": "New", "Number": 13}]
 	monkeypatch.setattr(actions, "VISUALIZATIONS_LIST", vizs)
-	assert [actions.viz_number(n) for n in range(len(vizs))] == [1, 2, 3, 4, 5, 6, 11]
-	assert actions._viz_index("11") == actions._viz_index("new-viz") == 6
+	assert [actions.viz_number(n) for n in range(len(vizs))] == [1, 2, 3, 4, 5, 6, 11, 12, 13]
+	assert actions._viz_index("13") == actions._viz_index("new-viz") == 8
 	assert actions._viz_index("7") is None
-	assert actions._viz_index("12") is None
+	assert actions._viz_index("14") is None
 
 
 def test_html_multi_sidebar(pizza, tmp_path):
@@ -545,3 +550,86 @@ def test_html_multi_statistics_pack_limit(pizza, monkeypatch):
 	assert pack is not None and nodes > len(pizza.all_classes)  # the root, and repeats
 	charts = {key: (pack, nodes) for key, _, _, pack, nodes in viz_html_multi.statistics_charts(pizza, max_pack_nodes=50)}
 	assert charts["classes"] == (None, nodes)
+
+
+# ===========
+# NETWORK VIZS (#28)
+# ===========
+
+NETWORK_VIZS = ["network-graph", "network-3d"]
+
+
+def _network_data(path):
+	import json
+	js = (path / "network-data.js").read_text(encoding="utf-8")
+	assert js.startswith("var NETWORK_DATA = ")
+	return json.loads(js[len("var NETWORK_DATA = "):].rstrip().rstrip(";"))
+
+
+def test_network_data():
+	"""#28: classes, then instances, read from the graph even when individuals aren't
+	extracted; edges as flat lists of node positions"""
+	from ..gendocs.network_data import build_network_data
+	g = Ontospy(TEST_RDF_FOLDER + "pizza.ttl")
+	assert not g.all_individuals
+	d = build_network_data(g)
+	nc = len(d["classes"])
+	assert nc == len(g.all_classes)
+	labels = [x[0] for x in d["instances"]]
+	assert "Italy" in labels
+	italy = nc + labels.index("Italy")
+	country = [x[2] for x in d["classes"]].index("pizza.owl:Country")
+	types = list(zip(d["type"][::2], d["type"][1::2]))
+	assert (italy, country) in types
+	# subClassOf edges: one per parent
+	assert len(d["sub"]) == 2 * sum(len(c.parents()) for c in g.all_classes)
+	assert d["instances_total"] == len(d["instances"])
+
+
+def test_network_data_links_and_limit():
+	"""#28: links between instances, through their properties; above max_instances, a
+	sample across the classes"""
+	from ..gendocs.network_data import build_network_data
+	g = Ontospy(data="""
+		@prefix ex: <http://example.org/> .
+		@prefix owl: <http://www.w3.org/2002/07/owl#> .
+		@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+		ex:Person a owl:Class . ex:knows a owl:ObjectProperty ;
+			rdfs:domain ex:Person ; rdfs:range ex:Person .
+		ex:a a ex:Person ; rdfs:label "Ann" ; ex:knows ex:b .
+		ex:b a ex:Person ; ex:knows ex:c .
+		ex:c a ex:Person .
+		""", rdf_format="turtle")
+	d = build_network_data(g)
+	assert [x[0] for x in d["instances"]] == ["Ann", "b", "c"]
+	assert d["link"] == [1, 2, 0, 2, 3, 0]
+	assert d["props"][0][2] == "ex:knows"
+	assert d["dr"] == [0, 0, 0]
+	d = build_network_data(g, max_instances=2)
+	assert len(d["instances"]) == 2 and d["instances_total"] == 3
+
+
+@pytest.mark.parametrize("viz_id", NETWORK_VIZS)
+def test_network_build(pizza, viz_id, tmp_path):
+	"""#28: the data goes in network-data.js, the libraries are bundled, nothing is loaded
+	from the network"""
+	viz_index = [n for n, v in VIZ_TYPES if v == viz_id][0]
+	build_visualization(pizza, viz_index, path=str(tmp_path))
+	d = _network_data(tmp_path)
+	assert "Italy" in [x[0] for x in d["instances"]]
+	lib = {"network-graph": "sigma-v3/sigma-bundle.min.js", "network-3d": "three/three-bundle.min.js"}[viz_id]
+	assert (tmp_path / "static" / "libs" / lib).exists()
+	html = (tmp_path / "index.html").read_text(encoding="utf-8")
+	assert 'src="static/libs/%s"' % lib in html
+	assert 'src="network-data.js"' in html
+	assert "src=\"http" not in html and "src='http" not in html
+
+
+def test_network_build_no_classes(tmp_path):
+	"""#28: a graph with no classes (a SKOS scheme) still builds"""
+	g = Ontospy(TEST_RDF_FOLDER + "npg-article-types-ontology.ttl")
+	for viz_id in NETWORK_VIZS:
+		viz_index = [n for n, v in VIZ_TYPES if v == viz_id][0]
+		build_visualization(g, viz_index, path=str(tmp_path / viz_id))
+		d = _network_data(tmp_path / viz_id)
+		assert d["classes"] == [] and d["instances"] == []

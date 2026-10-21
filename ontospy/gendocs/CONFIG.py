@@ -31,6 +31,18 @@ VISUALIZATIONS_LIST = {
                            "ID": "d3-pack-hierarchy",
                            "Title": "D3 Pack hierarchy",
                            "Description": "@todo",
+                       },
+                       {
+                           "ID": "network-graph",
+                           "Title": "Network graph (classes and instances)",
+                           "Description": "Prototype, backlog #28",
+                           "Number": 11,
+                       },
+                       {
+                           "ID": "network-3d",
+                           "Title": "Network 3D (classes and instances)",
+                           "Description": "Prototype, backlog #28",
+                           "Number": 12,
                        }]
 }
 
