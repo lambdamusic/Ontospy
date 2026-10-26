@@ -220,6 +220,8 @@
 				add.forEach(function(x) { vis[x] = 1; });
 			}
 		}
+		// a page's own filter, if it has one (the 3D page: one level of the class tree)
+		if (typeof netExtraFilter === "function") netExtraFilter(vis);
 		if (!netState.classes) for (n = 0; n < NC; n++) vis[n] = 0;
 		if (!netState.instances) for (n = NC; n < NN; n++) vis[n] = 0;
 		var count = 0;
