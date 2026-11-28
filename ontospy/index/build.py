@@ -16,6 +16,7 @@ from .entities import (collect_entities, is_external, entity_row, write_entities
 from .annotations import annotation_rows, write_annotations
 from .edges import collect_edges, collect_inferred_edges, external_rows, write_edges
 from .manifest import default_namespaces, kind_counts, ontology_fields
+from .search import search_rows, write_search
 from .schema import FORMAT_VERSION, check_fts5, create_schema, check_version, IndexFormatError
 
 # manifest keys whose value is JSON, in the table and in read_manifest()
@@ -48,7 +49,9 @@ def build_index(sources, out_dir, id, title=None, version=None, licence=None, so
         rows = [entity_row(kind, x, default_lang) for kind, x in entities]
         ids = write_entities(db, rows)
         write_prefixes(db, o.namespaces)
-        write_labels(db, label_rows(o.rdflib_graph, ids))
+        labels = label_rows(o.rdflib_graph, ids)
+        write_labels(db, labels)
+        write_search(db, search_rows(rows, ids, labels))
         edges = collect_edges(o.rdflib_graph, set(ids))
         inferred = collect_inferred_edges(o.all_properties, set(ids))
         kinds = {r["iri"]: r["kind"] for r in rows}
@@ -57,7 +60,6 @@ def build_index(sources, out_dir, id, title=None, version=None, licence=None, so
         write_edges(db, edges, all_ids)
         write_edges(db, inferred, all_ids, inferred=1)
         write_annotations(db, annotation_rows(o.rdflib_graph, ids, default_lang))
-        # TODO later items: search
         header = ontology_fields([x for kind, x in entities if kind == "ontology"],
                                  o.rdflib_graph, default_lang)
         manifest = {

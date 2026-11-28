@@ -20,6 +20,7 @@
 - 20261128-174013 #7: External entities — done: entities.py adds is_external (no subject triple, or an RDF/RDFS/OWL/XSD IRI while base schemas are hidden) and build_index drops such entities, so they get external rows with the kind from their referring edge, plus ontospy/tests/test_index_external.py.
 - 20261128-174013 #8: Annotations — done: added ontospy/index/annotations.py (every literal/IRI-object subject triple of the defined entities, minus label literals, §6.2-predicate IRI triples and the bestDescription() source triples, sorted) wired into build_index, plus ontospy/tests/test_index_annotations.py.
 - 20261128-174013 #9: Manifest — done: added ontospy/index/manifest.py (title/description/version from the owl:Ontology headers, the default namespace as the most common among defined entities, counts per kind of the non-external rows) wired into build_index, plus ontospy/tests/test_index_manifest.py.
+- 20261128-174013 #10: Search — done: added ontospy/index/search.py (one contentless FTS5 row per non-external entity with rowid = entities.id; other_labels = the distinct label texts other than the best label, sorted; words = local name split on camelCase, _ and -) wired into build_index, plus ontospy/tests/test_index_search.py.
 
 ## Raised
 
