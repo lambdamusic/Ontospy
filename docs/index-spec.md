@@ -60,6 +60,8 @@ Every entity has one `kind`:
 | `concept_scheme` | `skos:ConceptScheme` instances | Shown on the ontology home, not as a row |
 | `ontology` | `all_ontologies` (each `owl:Ontology` header, e.g. one per FIBO module) | Not a row; the home uses the manifest |
 
+If Ontospy puts an IRI in more than one list (a concept scheme that is also an individual, say), the first match in this order wins: `ontology`, `class`, the property kinds, `concept`, `concept_scheme`, `individual`.
+
 SHACL shapes are left out of v0.1. They are planned for format 0.2, as `kind = shape` with `sh:targetClass` edges (shape → class) and the constraints left to the snippet. A structured constraints table comes only if a reader needs one (see `#18`).
 
 ## 5. Tables
