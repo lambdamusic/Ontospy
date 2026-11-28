@@ -13,6 +13,7 @@ from ..VERSION import __version__
 from ..core.ontospy import Ontospy
 from .entities import (collect_entities, is_external, entity_row, write_entities, label_rows,
                        write_labels, write_prefixes)
+from .annotations import annotation_rows, write_annotations
 from .edges import collect_edges, collect_inferred_edges, external_rows, write_edges
 from .schema import FORMAT_VERSION, check_fts5, create_schema, check_version, IndexFormatError
 
@@ -54,7 +55,8 @@ def build_index(sources, out_dir, id, title=None, version=None, licence=None, so
         all_ids.update(write_entities(db, external_rows(edges + inferred, kinds, o.namespaces)))
         write_edges(db, edges, all_ids)
         write_edges(db, inferred, all_ids, inferred=1)
-        # TODO later items: annotations, search
+        write_annotations(db, annotation_rows(o.rdflib_graph, ids, default_lang))
+        # TODO later items: search
         manifest = {
             "format_version": FORMAT_VERSION,
             "id": id,
