@@ -150,7 +150,7 @@ Every object of an edge must be a row in `entities`: if the graph doesn't define
 ### 6.3 Labels and descriptions
 
 - `labels` holds every `rdfs:label`, `skos:prefLabel` and `skos:altLabel`.
-- `label` is the entity's best label for `default_lang`, in this order: a label tagged `default_lang`; an untagged label; a label in any other language; the local name. `rdfs:label` is preferred over `skos:prefLabel` at each step. This is stricter than today's `bestLabel()` (see §10).
+- `label` is the entity's best label for `default_lang`, in this order: a label tagged `default_lang`; an untagged label; a label in any other language; the local name. `rdfs:label` is preferred over `skos:prefLabel` at each step, and ties are broken by sorting. This is `bestLabel()` once backlog `#53` is fixed: the rule lives there, so the HTML docs and the index agree, and labels are the same on every run (today they depend on `PYTHONHASHSEED`).
 - `description` is `bestDescription()`: `rdfs:comment`, then `dcterms:description`, `dc:description`, `skos:definition`.
 
 ### 6.4 Snippets
@@ -234,7 +234,7 @@ Checks beyond the golden files:
 
 ## 10. Open questions
 
-1. **`bestLabel()` order.** Today it takes `rdfs:label` in any language before `skos:prefLabel`, and has no preference for untagged labels over other languages. Should §6.3 change `bestLabel()` itself, so the HTML docs and the index agree, or stay index-only?
+1. ~~**`bestLabel()` order.**~~ Decided 2026-11-28: fix `bestLabel()` itself (backlog `#53`), which `#51` then depends on.
 2. **The external rule (§6.5).** "No triple with it as subject" is simple, but it makes FOAF the definer of `geo:SpatialThing`. Is that the behaviour wanted?
 3. **Shapes.** Leave SHACL out of v0, or add `kind = shape` now, since Ontospy has them?
 4. **The FIBO FND file list**, and which module goes in the golden tests.
