@@ -49,6 +49,19 @@ def concept_schemes(o):
     return [x for x in (o.build_entity_from_uri(u) for u in uris) if x is not None]
 
 
+# the namespaces whose IRIs are always external while base schemas are hidden (§6.5)
+BASE_NAMESPACES = (str(rdflib.RDF), str(rdflib.RDFS), str(OWL), str(rdflib.XSD))
+
+
+def is_external(x, graph, include_base_schemas=False):
+    """True if the entity is external (§6.5): no triple in the graph has it as subject,
+    or, while base schemas are hidden, its IRI is in the RDF, RDFS, OWL or XSD namespace."""
+    iri = str(x.uri)
+    if not include_base_schemas and iri.startswith(BASE_NAMESPACES):
+        return True
+    return (x.uri, None, None) not in graph
+
+
 def split_iri(iri):
     """(namespace, local_name) for an IRI: the local name follows the last '#', else the
     last '/', else the last ':'. The namespace is the IRI minus the local name."""

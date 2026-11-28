@@ -11,8 +11,8 @@ import sqlite3
 
 from ..VERSION import __version__
 from ..core.ontospy import Ontospy
-from .entities import (collect_entities, entity_row, write_entities, label_rows, write_labels,
-                       write_prefixes)
+from .entities import (collect_entities, is_external, entity_row, write_entities, label_rows,
+                       write_labels, write_prefixes)
 from .edges import collect_edges, collect_inferred_edges, external_rows, write_edges
 from .schema import FORMAT_VERSION, check_fts5, create_schema, check_version, IndexFormatError
 
@@ -40,7 +40,9 @@ def build_index(sources, out_dir, id, title=None, version=None, licence=None, so
     db = sqlite3.connect(path)
     try:
         create_schema(db)
-        entities = collect_entities(o)
+        # external entities are left to the edges that refer to them (§6.5)
+        entities = [(kind, x) for kind, x in collect_entities(o)
+                    if not is_external(x, o.rdflib_graph, include_base_schemas)]
         rows = [entity_row(kind, x, default_lang) for kind, x in entities]
         ids = write_entities(db, rows)
         write_prefixes(db, o.namespaces)
