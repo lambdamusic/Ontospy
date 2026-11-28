@@ -13,6 +13,7 @@
 <!-- One line per iteration, appended by the agent. -->
 - 20261128-174013 #1: Package and file — done: added ontospy/index/ (schema.py with the §5 DDL, FTS5 check and §2 version check; build.py with build_index writing both files and read_manifest; dump.py stub) plus ontospy/tests/test_index_schema.py; the other test_index.py failures belong to later items.
 - 20261128-174013 #2: Entities and kinds — done: added ontospy/index/entities.py (one row per Ontospy entity sorted by IRI, kind priority ontology > class > property kinds > concept > concept_scheme > individual, concept schemes from the raw graph) wired into build_index, plus ontospy/tests/test_index_entities.py.
+- 20261128-174013 #3: Snippets — done: entity_row now fills snippet from rdf_source(format="turtle") with the leading @prefix block stripped (multi-line literals kept), plus ontospy/tests/test_index_snippets.py.
 
 ## Raised
 

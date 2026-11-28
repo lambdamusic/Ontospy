@@ -80,8 +80,20 @@ def entity_row(kind, x, default_lang):
         "defined_by": defined_by[0] if defined_by else None,
         "deprecated": 1 if deprecated else 0,
         "external": 0,
-        "snippet": None,
+        "snippet": snippet(x),
     }
+
+
+def snippet(x):
+    """The entity's Turtle, with the @prefix lines stripped (§6.4), or None if it has
+    no triples. Only the leading block is stripped, so multi-line literals are kept."""
+    s = x.rdf_source(format="turtle")
+    if not s:
+        return None
+    lines = s.splitlines()
+    while lines and (not lines[0].strip() or lines[0].startswith("@prefix")):
+        lines.pop(0)
+    return "\n".join(lines).strip() or None
 
 
 ENTITY_COLUMNS = ("iri", "kind", "qname", "local_name", "namespace", "label", "description",
