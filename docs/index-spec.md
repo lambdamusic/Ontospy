@@ -233,6 +233,8 @@ LIMIT 50;
 
 FTS5 can't evaluate `MATCH` per column inside a `CASE`, so tier 2 checks the `labels` table directly. The `MATCH` in `WHERE` already limits the rows, so it stays cheap. `:q` is the user's text as typed, used in the comparisons. `:fts` is the same text escaped for FTS5, as a quoted phrase with a prefix star (`"pers"*`), with any `"` inside it doubled. Within a tier, shorter labels come first, so "pers" puts *Person* before *Personality*.
 
+IRIs are deliberately not in the `search` table: the tokenizer would split them into words, so "foaf" or "http" would match everything. A reader that gets a full IRI as the query looks it up exactly (`SELECT * FROM entities WHERE iri = :q`) and puts the match first.
+
 ## 8. Tests
 
 The exporter's tests build indexes for FOAF, SKOS and one FIBO module (`FND/Parties/Parties.rdf`, release 2026Q3: central, with classes, properties, restrictions and parents in OMG Commons), and compare them against golden files. They compare a **normalised dump**, not the SQLite bytes: `ontospy index --dump` writes each table as sorted JSON Lines with the ids replaced by IRIs, and `build_date` and `producer` blanked. A golden-file diff is then readable, and it is the pass/fail signal for the Ralph loop.
