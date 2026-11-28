@@ -3,10 +3,12 @@
 ## Runs
 
 <!-- One line per run, written by loop.sh: start, iterations used, outcome. -->
+- 20261128-174013: started 2026-11-28 17:40, 15/20 iterations, model opus, outcome: done (0 unchecked)
 
 ## Spend
 
 <!-- One line per run, written by loop.sh: total_cost_usd summed over the run's iterations. -->
+- 20261128-174013: $10.6884 total_cost_usd over 15 iterations
 
 ## Log
 
