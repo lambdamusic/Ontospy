@@ -14,8 +14,10 @@
 - 20261128-174013 #1: Package and file — done: added ontospy/index/ (schema.py with the §5 DDL, FTS5 check and §2 version check; build.py with build_index writing both files and read_manifest; dump.py stub) plus ontospy/tests/test_index_schema.py; the other test_index.py failures belong to later items.
 - 20261128-174013 #2: Entities and kinds — done: added ontospy/index/entities.py (one row per Ontospy entity sorted by IRI, kind priority ontology > class > property kinds > concept > concept_scheme > individual, concept schemes from the raw graph) wired into build_index, plus ontospy/tests/test_index_entities.py.
 - 20261128-174013 #3: Snippets — done: entity_row now fills snippet from rdf_source(format="turtle") with the leading @prefix block stripped (multi-line literals kept), plus ontospy/tests/test_index_snippets.py.
+- 20261128-174013 #4: Prefixes and labels tables — done: entities.py writes prefixes from Ontospy's in-use namespaces (o.namespaces) and labels from the raw graph's rdfs:label/skos:prefLabel/skos:altLabel literals per entity, sorted, plus ontospy/tests/test_index_labels.py.
 
 ## Raised
 
 <!-- Design questions and bugs found during runs, added by the agent. Move them into the backlog after the run, then delete them here. -->
 - 20261128-174013 #2: when an IRI is in several of Ontospy's lists (e.g. a concept scheme that is also an individual), the spec doesn't say which kind wins; chose ontology > class > object/datatype/annotation property > property > concept > concept_scheme > individual. Also, test_external_entities_not_counted_or_searched now fails (it passed only while there were no entities, 0 == 0); the Manifest and Search items fix it.
+- 20261128-174013 #4: labels are written only for the entities Ontospy built; external entities added later (§6.5), e.g. owl:Thing, which FOAF labels, get none. §6.3 says "every" label, but external entities take their label from the local name, so leaving them out of `labels` seemed right; confirm.

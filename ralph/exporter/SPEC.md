@@ -28,7 +28,7 @@ Built in this order: each item leaves the tests that depend on it passing.
 - [x] **Package and file.** `ontospy/index/` with the API above. The schema is the DDL of spec §5, verbatim. `build_index` writes the two files, and `read_manifest` does the version check. Tests: `test_file_names`, `test_format_version_refused`. (The module imports must work from this item on, so stub what comes later.)
 - [x] **Entities and kinds** (§4, §5, §6.3). One row per entity Ontospy builds, with `kind` mapped as in the §4 table: plain `rdf:Property` is `property`; `skos:ConceptScheme` instances are `concept_scheme`; each `owl:Ontology` header is `ontology`. Also `qname`, `local_name`, `namespace`, `label` (`bestLabel(default_lang)`, never empty), `description` (`bestDescription()`), `defined_by` (`rdfs:isDefinedBy`) and `deprecated`. Tests: `test_class_entity` (except the snippet asserts), `test_property_kinds`, `test_plain_rdf_property`, `test_concepts_schemes_individuals` (kinds).
 - [x] **Snippets** (§6.4). `rdf_source(format="turtle")`, with the `@prefix` lines stripped. Tests: the snippet asserts in `test_class_entity`, and `test_snippet_inlines_restrictions`.
-- [ ] **Prefixes and labels tables** (§5, §6.3). Tests: `test_prefixes`, `test_labels_table`.
+- [x] **Prefixes and labels tables** (§5, §6.3). Tests: `test_prefixes`, `test_labels_table`.
 - [ ] **Edges** (§6.2), from the raw graph, for the listed predicates only:
   - blank-node objects are skipped, and so are `owl:unionOf` domains;
   - `skos:narrower` is inverted into `skos:broader`, and `skos:hasTopConcept` into `skos:topConceptOf`;

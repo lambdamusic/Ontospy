@@ -11,7 +11,8 @@ import sqlite3
 
 from ..VERSION import __version__
 from ..core.ontospy import Ontospy
-from .entities import collect_entities, entity_row, write_entities
+from .entities import (collect_entities, entity_row, write_entities, label_rows, write_labels,
+                       write_prefixes)
 from .schema import FORMAT_VERSION, check_fts5, create_schema, check_version, IndexFormatError
 
 # manifest keys whose value is JSON, in the table and in read_manifest()
@@ -39,8 +40,10 @@ def build_index(sources, out_dir, id, title=None, version=None, licence=None, so
     try:
         create_schema(db)
         entities = collect_entities(o)
-        write_entities(db, [entity_row(kind, x, default_lang) for kind, x in entities])
-        # TODO later items: labels, prefixes, edges, annotations, search
+        ids = write_entities(db, [entity_row(kind, x, default_lang) for kind, x in entities])
+        write_prefixes(db, o.namespaces)
+        write_labels(db, label_rows(o.rdflib_graph, ids))
+        # TODO later items: edges, annotations, search
         manifest = {
             "format_version": FORMAT_VERSION,
             "id": id,

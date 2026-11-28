@@ -109,3 +109,32 @@ def write_entities(db, rows):
         cur = db.execute(sql, [row[c] for c in ENTITY_COLUMNS])
         ids[row["iri"]] = cur.lastrowid
     return ids
+
+
+LABEL_PREDICATES = (rdflib.RDFS.label, SKOS.prefLabel, SKOS.altLabel)
+
+
+def label_rows(graph, ids):
+    """The labels rows (§6.3): every rdfs:label, skos:prefLabel and skos:altLabel literal
+    of the entities in ids ({iri: id}), as (entity_id, predicate, lang, text), sorted."""
+    rows = set()
+    for iri, entity_id in ids.items():
+        for p in LABEL_PREDICATES:
+            for v in graph.objects(rdflib.URIRef(iri), p):
+                if isinstance(v, rdflib.Literal):
+                    rows.add((entity_id, str(p), v.language or "", str(v)))
+    return sorted(rows)
+
+
+def write_labels(db, rows):
+    db.executemany("INSERT INTO labels (entity_id, predicate, lang, text) VALUES (?, ?, ?, ?)",
+                   rows)
+
+
+def write_prefixes(db, namespaces):
+    """The prefixes table (§5) from Ontospy's (prefix, namespace) bindings, which are
+    those the graph uses. The first binding of a prefix wins, in sorted order."""
+    seen = {}
+    for prefix, ns in sorted((str(p), str(n)) for p, n in namespaces):
+        seen.setdefault(prefix, ns)
+    db.executemany("INSERT INTO prefixes (prefix, namespace) VALUES (?, ?)", sorted(seen.items()))
