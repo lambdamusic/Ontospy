@@ -5,6 +5,7 @@ The entities of an index and their kinds (docs/index-spec.md §4, §5, §6.3).
 """
 
 import rdflib
+from rdflib.compare import to_canonical_graph
 
 SKOS = rdflib.namespace.SKOS
 OWL = rdflib.OWL
@@ -99,10 +100,18 @@ def entity_row(kind, x, default_lang):
 
 def snippet(x):
     """The entity's Turtle, with the @prefix lines stripped (§6.4), or None if it has
-    no triples. Only the leading block is stripped, so multi-line literals are kept."""
-    s = x.rdf_source(format="turtle")
-    if not s:
+    no triples. Only the leading block is stripped, so multi-line literals are kept.
+    Serialised as rdf_source() does, but with canonical blank-node ids: the serializer
+    orders objects by id, and the parser's ids change with the hash seed."""
+    if not x.rdf_source(format="turtle"):
         return None
+    g = rdflib.Graph()
+    g.namespace_manager = x.rdflib_graph.namespace_manager
+    for t in to_canonical_graph(x.rdflib_graph):
+        g.add(t)
+    s = g.serialize(format="turtle")
+    if isinstance(s, bytes):
+        s = s.decode("utf-8")
     lines = s.splitlines()
     while lines and (not lines[0].strip() or lines[0].startswith("@prefix")):
         lines.pop(0)
