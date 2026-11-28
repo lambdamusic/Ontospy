@@ -46,7 +46,13 @@ def test_creates_out_dir_and_overwrites(tmp_path):
     db = sqlite3.connect(path)
     tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     assert {"manifest", "prefixes", "entities", "labels", "edges", "annotations", "search"} <= tables
-    assert read_manifest(path)["source_files"] == [str(src)]
+    assert read_manifest(path)["source_files"] == ["s.ttl"]  # file names only, not local paths
+
+
+def test_source_names():
+    from ..index.build import source_names
+    assert source_names(["/Users/someone/onto/foaf.rdf", "https://example.org/x.ttl", "data/dir/"]) == [
+        "foaf.rdf", "https://example.org/x.ttl", "dir"]
 
 
 def test_not_an_index_refused(tmp_path):

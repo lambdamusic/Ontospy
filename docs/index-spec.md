@@ -39,7 +39,7 @@ Stored in the `manifest` table as key/value text, and mirrored in `<id>.manifest
 | `licence` | `MIT` | SPDX id where there is one; free text otherwise |
 | `producer` | `ontospy 2.8 (catalogue)` | Ontospy version, plus `catalogue` or `user` |
 | `build_date` | `2026-11-28T14:00:00Z` | ISO 8601, UTC |
-| `source_files` | JSON array | The files merged into this index, in load order |
+| `source_files` | JSON array | The files merged into this index, in load order: URLs in full, local files by name only (an index shared with others shouldn't carry the builder's paths) |
 | `counts` | JSON object | Entities per `kind` (§4), external entities excluded |
 | `default_lang` | `en` | The language `label` was chosen for |
 | `namespaces` | JSON array | The ontology's own namespaces, e.g. `["http://xmlns.com/foaf/0.1/"]`. From the catalogue entry or `--namespace`; else the most common `namespace` among the index's entities that aren't external (ties broken by sorting). Not the header's IRI: SKOS's header is `…/skos/core`, its entities `…/skos/core#…`. Readers use it to pick which ontology owns an IRI (§6.5) |

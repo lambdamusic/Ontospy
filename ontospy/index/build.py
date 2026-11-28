@@ -72,7 +72,7 @@ def build_index(sources, out_dir, id, title=None, version=None, licence=None, so
             "licence": licence,
             "producer": "ontospy %s (%s)" % (__version__, producer),
             "build_date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "source_files": sources,
+            "source_files": source_names(sources),
             "counts": kind_counts(rows),
             "default_lang": default_lang,
             "namespaces": list(namespaces or []) or default_namespaces(rows),
@@ -87,6 +87,13 @@ def build_index(sources, out_dir, id, title=None, version=None, licence=None, so
         json.dump(manifest, f, indent=2, ensure_ascii=False)
         f.write("\n")
     return path
+
+
+def source_names(sources):
+    """The sources as recorded in the manifest: URLs in full, local files by name only, so
+    an index shared with others doesn't carry the paths of the machine it was built on"""
+    return [str(s) if "://" in str(s) else os.path.basename(os.path.normpath(str(s)))
+            for s in sources]
 
 
 def write_manifest(db, manifest):

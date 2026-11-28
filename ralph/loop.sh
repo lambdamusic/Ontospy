@@ -61,7 +61,7 @@ mkdir -p "$LOGS"
 ALLOW=(Read Glob Grep Edit Write
   "Bash($TEST_CMD)" "Bash($TEST_CMD *)"
   "Bash(git status*)" "Bash(git diff*)" "Bash(git log*)" "Bash(git show*)"
-  "Bash(git add *)" "Bash(git commit *)")
+  "Bash(git add *)" "Bash(git mv *)" "Bash(git commit *)")
 DENY=("Bash(git add -A*)" "Bash(git add --all*)" "Bash(git add .)" "Bash(git commit --amend*)"
   "Bash(git push*)" "Bash(git reset*)" "Bash(git checkout*)" "Bash(git rebase*)")
 for p in ${DENY_PATHS[@]+"${DENY_PATHS[@]}"}; do
