@@ -12,7 +12,7 @@ Status: frozen at v0.1 on 2026-11-28, before the exporter loop. Changes from her
 ## 1. The file
 
 - One SQLite 3 file per ontology, with the extension `.ontospy-sqlite`: specific enough for iOS to route it to the app by its type (§9), and readable as SQLite by anyone. `ontospy index` always writes this extension, and readers accept only it. Everything a reader needs is inside it, including the manifest, so a single file can be AirDropped.
-- `ontospy index` also writes `manifest.json` next to it, a copy of the manifest for the catalogue to read without opening SQLite.
+- The file is named `<id>.ontospy-sqlite`. `ontospy index` also writes `<id>.manifest.json` next to it, a copy of the manifest for the catalogue to read without opening SQLite. (Named after the id, so several indexes can share a folder.)
 - For download, the catalogue serves the file gzip-compressed (`.ontospy-sqlite.gz`). The size limit (25 MB, to be confirmed by ontospy-ios `#6`) applies to the compressed file.
 - Text is UTF-8. IRIs are stored in full, never as CURIEs.
 
@@ -26,13 +26,13 @@ Status: frozen at v0.1 on 2026-11-28, before the exporter loop. Changes from her
 
 ## 3. Manifest
 
-Stored in the `manifest` table as key/value text, and mirrored in `manifest.json` as one object.
+Stored in the `manifest` table as key/value text, and mirrored in `<id>.manifest.json` as one object.
 
 | Key | Example | Notes |
 |---|---|---|
 | `format_version` | `0.1` | §2 |
 | `id` | `fibo-fnd` | Lowercase slug. With the Origin, identifies the ontology in a Library |
-| `title` | `FIBO Foundations` | From the catalogue entry or `--title`; else the `owl:Ontology` header's best label; else the id |
+| `title` | `FIBO Foundations` | From the catalogue entry or `--title`; else the `owl:Ontology` header's `dcterms:title` or `dc:title` (FOAF has only `dc:title`); else its best label; else the id |
 | `description` | | Same order as `title` |
 | `version` | `2025Q2` | `owl:versionInfo`, or `--version` |
 | `source_url` | | Where the source files came from |
@@ -42,7 +42,7 @@ Stored in the `manifest` table as key/value text, and mirrored in `manifest.json
 | `source_files` | JSON array | The files merged into this index, in load order |
 | `counts` | JSON object | Entities per `kind` (§4), external entities excluded |
 | `default_lang` | `en` | The language `label` was chosen for |
-| `namespaces` | JSON array | The ontology's own namespaces, e.g. `["http://xmlns.com/foaf/0.1/"]`. From the catalogue entry or `--namespace`; else the namespace of the `owl:Ontology` header's IRI. Readers use it to pick which ontology owns an IRI (§6.5) |
+| `namespaces` | JSON array | The ontology's own namespaces, e.g. `["http://xmlns.com/foaf/0.1/"]`. From the catalogue entry or `--namespace`; else the most common `namespace` among the index's entities that aren't external (ties broken by sorting). Not the header's IRI: SKOS's header is `…/skos/core`, its entities `…/skos/core#…`. Readers use it to pick which ontology owns an IRI (§6.5) |
 
 ## 4. Kinds
 
@@ -165,7 +165,9 @@ Every object of an edge must be a row in `entities`: if the graph doesn't define
 
 ### 6.5 External entities
 
-An entity is **external** when it is referred to (as an edge object) but no triple in the graph has it as subject. It gets a row with `external = 1`, a `label` from the local name, and no snippet. Readers resolve external entities by IRI against the other indexes in the Library.
+An entity is **external** when it is referred to (as an edge object) but no triple in the graph has it as subject. It gets a row with `external = 1`, a `label` from the local name, and no snippet.
+
+While base schemas are hidden (§6.1, the default), every IRI in the RDF, RDFS, OWL and XSD namespaces is external, even when the graph says something about it: FOAF gives `owl:Thing` a label, which would otherwise make FOAF its definer. Readers resolve external entities by IRI against the other indexes in the Library.
 
 An entity that the graph describes only in passing, such as `geo:SpatialThing` declared in FOAF with a label, is **not** external: the index defines it, and its `namespace` shows where it comes from.
 
@@ -217,7 +219,7 @@ WHERE e.kind = 'class' AND e.external = 0
 ORDER BY e.label;
 ```
 
-Use `rdfs:subPropertyOf` for property kinds and `skos:broader` for concepts. Individuals are listed by class: `rdf:type` edges grouped by object.
+Use `rdfs:subPropertyOf` for property kinds and `skos:broader` for concepts. Individuals are listed by class: `rdf:type` edges whose subject has `kind = 'individual'`, grouped by object. The subject filter matters, because every class and property also has `rdf:type` edges (to `owl:Class`, `owl:ObjectProperty`...).
 
 Children are `edges` by `object_id`. "Properties with this class as domain" are `edges` with `predicate = rdfs:domain` and `object_id = class`.
 
