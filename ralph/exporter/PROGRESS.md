@@ -12,7 +12,9 @@
 
 <!-- One line per iteration, appended by the agent. -->
 - 20261128-174013 #1: Package and file — done: added ontospy/index/ (schema.py with the §5 DDL, FTS5 check and §2 version check; build.py with build_index writing both files and read_manifest; dump.py stub) plus ontospy/tests/test_index_schema.py; the other test_index.py failures belong to later items.
+- 20261128-174013 #2: Entities and kinds — done: added ontospy/index/entities.py (one row per Ontospy entity sorted by IRI, kind priority ontology > class > property kinds > concept > concept_scheme > individual, concept schemes from the raw graph) wired into build_index, plus ontospy/tests/test_index_entities.py.
 
 ## Raised
 
 <!-- Design questions and bugs found during runs, added by the agent. Move them into the backlog after the run, then delete them here. -->
+- 20261128-174013 #2: when an IRI is in several of Ontospy's lists (e.g. a concept scheme that is also an individual), the spec doesn't say which kind wins; chose ontology > class > object/datatype/annotation property > property > concept > concept_scheme > individual. Also, test_external_entities_not_counted_or_searched now fails (it passed only while there were no entities, 0 == 0); the Manifest and Search items fix it.
