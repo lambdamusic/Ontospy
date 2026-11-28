@@ -6,4 +6,4 @@ Ontospy indexes: self-contained SQLite files in the format of docs/index-spec.md
 
 from .schema import FORMAT_VERSION, IndexFormatError
 from .build import build_index, read_manifest
-from .dump import dump_index
+from .dump import dump_index, dump_jsonl

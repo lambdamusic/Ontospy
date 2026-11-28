@@ -4,6 +4,7 @@
 The normalised dump of an index (docs/index-spec.md §8).
 """
 
+import json
 import sqlite3
 
 # the tables in the dump (every one but search), in schema order
@@ -48,6 +49,19 @@ def dump_index(path):
     finally:
         db.close()
     return dump
+
+
+def dump_jsonl(path):
+    """Return the dump of the index at path as JSON Lines, one row per line, each with a
+    "table" key first, the tables in schema order (the format of `ontospy index --dump`)."""
+    dump = dump_index(path)
+    lines = []
+    for table in TABLES:
+        for row in dump[table]:
+            record = {"table": table}
+            record.update(row)
+            lines.append(json.dumps(record, ensure_ascii=False))
+    return lines
 
 
 def sort_key(row):
