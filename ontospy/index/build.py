@@ -15,6 +15,7 @@ from .entities import (collect_entities, is_external, entity_row, write_entities
                        write_labels, write_prefixes)
 from .annotations import annotation_rows, write_annotations
 from .edges import collect_edges, collect_inferred_edges, external_rows, write_edges
+from .manifest import default_namespaces, kind_counts, ontology_fields
 from .schema import FORMAT_VERSION, check_fts5, create_schema, check_version, IndexFormatError
 
 # manifest keys whose value is JSON, in the table and in read_manifest()
@@ -57,20 +58,22 @@ def build_index(sources, out_dir, id, title=None, version=None, licence=None, so
         write_edges(db, inferred, all_ids, inferred=1)
         write_annotations(db, annotation_rows(o.rdflib_graph, ids, default_lang))
         # TODO later items: search
+        header = ontology_fields([x for kind, x in entities if kind == "ontology"],
+                                 o.rdflib_graph, default_lang)
         manifest = {
             "format_version": FORMAT_VERSION,
             "id": id,
-            "title": title or id,
-            "description": None,
-            "version": version,
+            "title": title or header["title"] or id,
+            "description": header["description"],
+            "version": version or header["version"],
             "source_url": source_url,
             "licence": licence,
             "producer": "ontospy %s (%s)" % (__version__, producer),
             "build_date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "source_files": sources,
-            "counts": {},
+            "counts": kind_counts(rows),
             "default_lang": default_lang,
-            "namespaces": list(namespaces or []),
+            "namespaces": list(namespaces or []) or default_namespaces(rows),
         }
         manifest = {k: v for k, v in manifest.items() if v is not None}
         write_manifest(db, manifest)
