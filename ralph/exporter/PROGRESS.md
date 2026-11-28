@@ -25,6 +25,7 @@
 - 20261128-174013 #12: Stable across hash seeds — done: only snippets varied (rdflib orders inlined restrictions by blank-node id), so entities.snippet now serialises a copy of the entity graph with canonical blank-node ids (rdflib.compare.to_canonical_graph, same namespace manager), plus a seed test on an inline graph.
 - 20261128-174013 #13: CLI — done: added the `ontospy index` command to ontospy/cli.py (builds and prints the path, or `--dump` prints dump_jsonl(), a new JSON Lines helper in ontospy/index/dump.py) and skipped the group's version banner for it, plus ontospy/tests/test_index_cli.py.
 - 20261128-174013 #14: Golden files — done: added ontospy/tests/test_index_golden.py (FOAF, SKOS and FIBO Parties dumps as dump_jsonl() lines vs ontospy/tests/golden/index/<id>.jsonl, written on first run with a failure, source_files reduced to file names) and the three golden files it wrote.
+- 20261128-174013 #15: Size check — done: added ontospy/tests/test_index_size.py (builds the FIBO Parties index, prints sizes, asserts < 1 MB gzipped); fibo-fnd-parties.ontospy-sqlite is 110592 bytes raw, 12278 bytes gzip-compressed.
 
 ## Raised
 
