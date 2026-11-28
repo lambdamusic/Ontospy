@@ -13,7 +13,7 @@ from ..VERSION import __version__
 from ..core.ontospy import Ontospy
 from .entities import (collect_entities, entity_row, write_entities, label_rows, write_labels,
                        write_prefixes)
-from .edges import collect_edges, external_rows, write_edges
+from .edges import collect_edges, collect_inferred_edges, external_rows, write_edges
 from .schema import FORMAT_VERSION, check_fts5, create_schema, check_version, IndexFormatError
 
 # manifest keys whose value is JSON, in the table and in read_manifest()
@@ -46,11 +46,13 @@ def build_index(sources, out_dir, id, title=None, version=None, licence=None, so
         write_prefixes(db, o.namespaces)
         write_labels(db, label_rows(o.rdflib_graph, ids))
         edges = collect_edges(o.rdflib_graph, set(ids))
+        inferred = collect_inferred_edges(o.all_properties, set(ids))
         kinds = {r["iri"]: r["kind"] for r in rows}
         all_ids = dict(ids)
-        all_ids.update(write_entities(db, external_rows(edges, kinds, o.namespaces)))
+        all_ids.update(write_entities(db, external_rows(edges + inferred, kinds, o.namespaces)))
         write_edges(db, edges, all_ids)
-        # TODO later items: inferred edges, annotations, search
+        write_edges(db, inferred, all_ids, inferred=1)
+        # TODO later items: annotations, search
         manifest = {
             "format_version": FORMAT_VERSION,
             "id": id,

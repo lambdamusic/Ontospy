@@ -16,6 +16,7 @@
 - 20261128-174013 #3: Snippets — done: entity_row now fills snippet from rdf_source(format="turtle") with the leading @prefix block stripped (multi-line literals kept), plus ontospy/tests/test_index_snippets.py.
 - 20261128-174013 #4: Prefixes and labels tables — done: entities.py writes prefixes from Ontospy's in-use namespaces (o.namespaces) and labels from the raw graph's rdfs:label/skos:prefLabel/skos:altLabel literals per entity, sorted, plus ontospy/tests/test_index_labels.py.
 - 20261128-174013 #5: Edges — done: added ontospy/index/edges.py (the §6.2 predicates from the raw graph, narrower/hasTopConcept inverted, blank/literal objects and self-loops dropped, sorted) wired into build_index, with external rows for edge objects that have none, plus ontospy/tests/test_index_edges.py.
+- 20261128-174013 #6: Inferred domains and ranges — done: edges.py adds collect_inferred_edges (from domains_inferred/ranges_inferred, blank nodes and self-loops dropped, sorted), written with inferred = 1 and given external rows like asserted edges, plus ontospy/tests/test_index_inferred.py.
 
 ## Raised
 

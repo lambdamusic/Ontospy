@@ -54,6 +54,23 @@ def collect_edges(graph, subjects):
     return sorted(edges)
 
 
+def collect_inferred_edges(properties, subjects):
+    """The rdfs:domain and rdfs:range edges that the Ontospy properties inherit from their
+    superproperties (domains_inferred, ranges_inferred), for the subjects in subjects, as
+    sorted (subject, predicate, object) IRI triples. Blank-node objects and self-loops are
+    dropped, as for the asserted edges."""
+    edges = set()
+    for prop in properties:
+        s = prop.uri
+        if str(s) not in subjects:
+            continue
+        for p, objects in ((RDFS.domain, prop.domains_inferred), (RDFS.range, prop.ranges_inferred)):
+            for x in objects:
+                if isinstance(x.uri, rdflib.URIRef) and x.uri != s:
+                    edges.add((str(s), str(p), str(x.uri)))
+    return sorted(edges)
+
+
 def external_kind(predicates_and_subject_kinds):
     """The kind of an external object from the (predicate, subject kind) pairs of the
     edges that refer to it (§6.5)."""
@@ -106,6 +123,6 @@ def external_rows(edges, kinds, namespaces):
     return rows
 
 
-def write_edges(db, edges, ids):
-    db.executemany("INSERT INTO edges (subject_id, predicate, object_id, inferred) VALUES (?, ?, ?, 0)",
-                   [(ids[s], p, ids[obj]) for s, p, obj in edges])
+def write_edges(db, edges, ids, inferred=0):
+    db.executemany("INSERT INTO edges (subject_id, predicate, object_id, inferred) VALUES (?, ?, ?, ?)",
+                   [(ids[s], p, ids[obj], inferred) for s, p, obj in edges])
