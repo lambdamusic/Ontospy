@@ -1,3 +1,8 @@
+---
+title: Index format
+nav_exclude: true
+---
+
 # Ontospy index format, v0.1
 
 An **index** is a self-contained SQLite file that holds one ontology in a form a reader can browse and search without parsing RDF. `ontospy index` produces it (backlog `#51`); the first reader is the ontospy-ios app (its ADR 0001), and `ontospy card` (`#52`) should be able to render from it too.
