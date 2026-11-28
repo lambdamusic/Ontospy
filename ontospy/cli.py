@@ -100,7 +100,8 @@ Ontospy allows to extract and visualise ontology information included in RDF dat
     ctx.obj['VERBOSE'] = verbose
     ctx.obj['STIME'] = sTime
 
-    printDebug("Ontospy " + VERSION, "comment")
+    if ctx.invoked_subcommand != "index":  # its output is meant for other programs
+        printDebug("Ontospy " + VERSION, "comment")
     if not verbose and ctx.invoked_subcommand is None:
         printDebug(ctx.get_help())
     # else:
@@ -544,6 +545,95 @@ def ser(ctx, source, output_format, verbose=False):
                 "\n-----------\n" + "Serialized <%s> to '%s'" %
                 (" ".join([x for x in source]), output_format), "comment")
             printDebug("Time:	   %0.2fs" % tTime, "comment")
+
+
+##
+## INDEX COMMAND
+##
+
+
+@main_cli.command()
+@click.argument('sources', nargs=-1)
+@click.option(
+    '--id', 'index_id',
+    help='ID: the index id, used for the file name <id>.ontospy-sqlite.')
+@click.option(
+    '--outputpath',
+    '-o',
+    default='.',
+    help='OUTPUT-PATH: the folder to write the index to (default: current folder).')
+@click.option('--title', help='TITLE: the index title (default: from the ontology header).')
+@click.option('--version', help='VERSION: the ontology version (default: owl:versionInfo).')
+@click.option('--licence', help='LICENCE: the licence of the ontology.')
+@click.option('--source-url', help='SOURCE-URL: where the ontology can be found online.')
+@click.option(
+    '--namespace',
+    multiple=True,
+    help='NAMESPACE: a namespace the ontology defines (repeatable; default: the most common one).')
+@click.option(
+    '--include-base-schemas',
+    is_flag=True,
+    help='INCLUDE-BASE-SCHEMAS: index RDF, RDFS, OWL and XSD entities too, not as external ones.')
+@click.option(
+    '--lang',
+    default='en',
+    help='LANGUAGE: default language for labels and descriptions (default=en).')
+@click.option(
+    '--dump',
+    'dump_file',
+    help='DUMP: print the normalised dump of an existing index as JSON Lines.')
+@click.pass_context
+def index(ctx,
+          sources=None,
+          index_id=None,
+          outputpath=".",
+          title=None,
+          version=None,
+          licence=None,
+          source_url=None,
+          namespace=(),
+          include_base_schemas=False,
+          lang="en",
+          dump_file=None):
+    """INDEX: build an ontospy index (a SQLite file for ontospy-ios) and print its path.
+    """
+    from .index import build_index, dump_jsonl, IndexFormatError
+
+    if dump_file:
+        if is_missing_file(dump_file):
+            printDebug("File not found: <%s>" % dump_file, fg="red")
+            sys.exit(1)
+        for line in dump_jsonl(dump_file):
+            click.echo(line)
+        return
+
+    if not sources or not index_id:
+        if sources:
+            printDebug("Please specify an index id with --id.", fg="red")
+        printDebug(ctx.get_help())
+        sys.exit(1 if sources else 0)
+
+    for source in sources:
+        if is_missing_file(source):
+            printDebug("File not found: <%s>" % source, fg="red")
+            sys.exit(1)
+
+    try:
+        path = build_index(
+            list(sources),
+            outputpath,
+            index_id,
+            title=title,
+            version=version,
+            licence=licence,
+            source_url=source_url,
+            namespaces=list(namespace) or None,
+            include_base_schemas=include_base_schemas,
+            default_lang=lang)
+    except IndexFormatError as e:
+        printDebug(str(e), fg="red")
+        sys.exit(1)
+    click.echo(path)
 
 
 ##

@@ -39,7 +39,7 @@ Stored in the `manifest` table as key/value text, and mirrored in `<id>.manifest
 | `licence` | `MIT` | SPDX id where there is one; free text otherwise |
 | `producer` | `ontospy 2.8 (catalogue)` | Ontospy version, plus `catalogue` or `user` |
 | `build_date` | `2026-11-28T14:00:00Z` | ISO 8601, UTC |
-| `source_files` | JSON array | The files merged into this index, in load order |
+| `source_files` | JSON array | The files merged into this index, in load order: URLs in full, local files by name only (an index shared with others shouldn't carry the builder's paths) |
 | `counts` | JSON object | Entities per `kind` (§4), external entities excluded |
 | `default_lang` | `en` | The language `label` was chosen for |
 | `namespaces` | JSON array | The ontology's own namespaces, e.g. `["http://xmlns.com/foaf/0.1/"]`. From the catalogue entry or `--namespace`; else the most common `namespace` among the index's entities that aren't external (ties broken by sorting). Not the header's IRI: SKOS's header is `…/skos/core`, its entities `…/skos/core#…`. Readers use it to pick which ontology owns an IRI (§6.5) |
@@ -59,6 +59,8 @@ Every entity has one `kind`:
 | `concept` | `all_skos_concepts` | Concepts |
 | `concept_scheme` | `skos:ConceptScheme` instances | Shown on the ontology home, not as a row |
 | `ontology` | `all_ontologies` (each `owl:Ontology` header, e.g. one per FIBO module) | Not a row; the home uses the manifest |
+
+If Ontospy puts an IRI in more than one list (a concept scheme that is also an individual, say), the first match in this order wins: `ontology`, `class`, the property kinds, `concept`, `concept_scheme`, `individual`.
 
 SHACL shapes are left out of v0.1. They are planned for format 0.2, as `kind = shape` with `sh:targetClass` edges (shape → class) and the constraints left to the snippet. A structured constraints table comes only if a reader needs one (see `#18`).
 
