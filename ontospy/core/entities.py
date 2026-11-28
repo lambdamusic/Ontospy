@@ -177,24 +177,35 @@ class RdfEntity(object):
         """
         facility for extrating the best available label for an entity
 
-        ..This checks RFDS.label, SKOS.prefLabel and finally the qname local component
+        ..This checks RFDS.label, SKOS.prefLabel and finally the qname local component:
+        a label in prefLanguage, else an untagged one, else one in any language, with
+        RDFS.label before SKOS.prefLabel at each step. Ties are broken by sorting, so the
+        result is the same on every run (#53)
         """
-
-        test = self.getValuesForProperty(rdflib.RDFS.label)
-        out = ""
 
         if not prefLanguage:
             prefLanguage = self._pref_lang
 
-        if test:
-            out = firstStringInList(test, prefLanguage)
-        else:
-            test = self.getValuesForProperty(rdflib.namespace.SKOS.prefLabel)
-            if test:
-                out = firstStringInList(test, prefLanguage)
-            else:
-                if qname_allowed:
-                    out = self.locale
+        candidates = [
+            self.getValuesForProperty(rdflib.RDFS.label),
+            self.getValuesForProperty(rdflib.namespace.SKOS.prefLabel)
+        ]
+        out = ""
+
+        def lang(x):
+            return getattr(x, 'language', None) or ""
+
+        for wanted in (prefLanguage, ""):
+            for test in candidates:
+                group = [x for x in test if lang(x) == wanted]
+                if group and not out:
+                    out = sorted(group, key=str)[0]
+        if not out:
+            for test in candidates:
+                if test and not out:
+                    out = firstStringInList(test, prefLanguage)
+        if not out and qname_allowed:
+            out = self.locale
 
         if quotes and out:
             return addQuotes(out)

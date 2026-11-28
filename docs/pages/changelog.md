@@ -7,6 +7,11 @@ nav_order: 7
 
 Summary of changes.
 
+## Unreleased
+
+- An entity's best label (`bestLabel()`, used for titles everywhere: the html docs, the visualizations, the shell) is chosen in a fixed order: a label in the preferred language (`--preflang`, English by default), else an untagged one, else one in any language, with `rdfs:label` before `skos:prefLabel` at each step. Before, any `rdfs:label` beat an English `skos:prefLabel`, and with several labels and none in the preferred language, which one was shown could change from one run to the next (it depended on Python's hash seed). Descriptions are chosen the same way and joined in a fixed order. Docs change only for entities with labels in several languages
+- Fix: an entity with two labels in the preferred language showed the last one rdflib returned, which also varied between runs; now the first in alphabetical order
+
 ## Oct, 2026: v 2.7
 
 - schema.org's `domainIncludes` and `rangeIncludes` are read in its `https://schema.org/` namespace too, which its current files use (eg version 30.1). Before, only `http://schema.org/` was, so the properties of a current schema.org file had no domains or ranges, and every class's Usage table listed all of them

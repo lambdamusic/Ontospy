@@ -529,24 +529,32 @@ def printGenericTree(element,
                          TYPE_MARGIN)
 
 
+def stringsByLanguage(literalEntities, prefLanguage="en"):
+    """
+    from a list of literals, returns the best group, sorted: the ones in prefLanguage,
+    else the untagged ones, else all of them.
+
+    Sorted because rdflib returns values in an order that varies with PYTHONHASHSEED,
+    so the result would otherwise change from run to run (#53)
+    """
+    # getattr default: values can be URIs, eg rdfs:comment <http://...> (#142)
+    def lang(x):
+        return getattr(x, 'language', None) or ""
+
+    for group in ([x for x in literalEntities if prefLanguage and lang(x) == prefLanguage],
+                  [x for x in literalEntities if not lang(x)]):
+        if group:
+            return sorted(group, key=str)
+    return sorted(literalEntities, key=lambda x: (str(x), lang(x)))
+
+
 def firstStringInList(literalEntities, prefLanguage="en"):
     """
-    from a list of literals, returns the one in prefLanguage
-    if no language specification is available, return first element
+    from a list of literals, returns the one in prefLanguage,
+    else an untagged one, else one in any language (see `stringsByLanguage`)
     """
-    match = ""
-
-    if len(literalEntities) == 1:
-        match = literalEntities[0]
-    elif len(literalEntities) > 1:
-        for x in literalEntities:
-            # getattr default: values can be URIs, eg rdfs:comment <http://...> (#142)
-            lang = getattr(x, 'language', None)
-            if lang and lang == prefLanguage:
-                match = x
-        if not match:  # don't bother about language
-            match = literalEntities[0]
-    return match
+    match = stringsByLanguage(literalEntities, prefLanguage)
+    return match[0] if match else ""
 
 
 def firstEnglishStringInList(literalEntities, ):
@@ -555,24 +563,13 @@ def firstEnglishStringInList(literalEntities, ):
 
 def joinStringsInList(literalEntities, prefLanguage="en"):
     """
-    from a list of literals, returns the ones in prefLanguage joined up.
-    if the desired language specification is not available, join all up
+    from a list of literals, returns the ones in prefLanguage joined up,
+    else the untagged ones, else all of them (see `stringsByLanguage`)
     """
-    match = []
-
     if len(literalEntities) == 1:
         return literalEntities[0]
-    elif len(literalEntities) > 1:
-        for x in literalEntities:
-            # getattr default: values can be URIs, eg rdfs:comment <http://...> (#142)
-            lang = getattr(x, 'language', None)
-            if lang and lang == prefLanguage:
-                match.append(x)
-        if not match:  # don't bother about language
-            for x in literalEntities:
-                match.append(x)
 
-    return " - ".join([x for x in match])
+    return " - ".join([x for x in stringsByLanguage(literalEntities, prefLanguage)])
 
 
 def sortByNamespacePrefix(urisList, nsList):
