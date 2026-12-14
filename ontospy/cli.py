@@ -595,7 +595,7 @@ def index(ctx,
           include_base_schemas=False,
           lang="en",
           dump_file=None):
-    """INDEX: build an ontospy index (a SQLite file for ontospy-ios) and print its path.
+    """INDEX: build a SQLite index of an ontology and print its path.
     """
     from .index import build_index, dump_jsonl, IndexFormatError
 

@@ -1,6 +1,6 @@
 ---
 title: Upgrading to 2.0
-nav_order: 6
+nav_order: 7
 has_children: true
 ---
 
