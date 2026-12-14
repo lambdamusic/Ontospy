@@ -6,11 +6,11 @@ title: Index format
 
 An **index** is a self-contained SQLite file that holds one ontology in a form a reader can browse and search without parsing RDF. `ontospy index` produces it (see [Command line](command-line.md#building-an-index)); the first reader is an iOS app for browsing ontologies.
 
-Status: v0.1, first released with Ontospy 2.8. Changes follow §2; the main design decisions are recorded in §10.
+Status: v0.1, first released with Ontospy 2.8.
 
 ## 1. The file
 
-- One SQLite 3 file per ontology, with the extension `.ontospy-sqlite`: specific enough for iOS to route it to a reader app by its type (§9), and readable as SQLite by anyone. `ontospy index` always writes this extension, and readers accept only it. Everything a reader needs is inside it, including the manifest, so a single file can be AirDropped.
+- One SQLite 3 file per ontology, with the extension `.ontospy-sqlite`: specific enough for iOS to route it to a reader app by its type (see [Distribution notes](#9-distribution-notes)), and readable as SQLite by anyone. `ontospy index` always writes this extension, and readers accept only it. Everything a reader needs is inside it, including the manifest, so a single file can be AirDropped.
 - The file is named `<id>.ontospy-sqlite`. `ontospy index` also writes `<id>.manifest.json` next to it, a copy of the manifest for the catalogue to read without opening SQLite. (Named after the id, so several indexes can share a folder.)
 - For download, a catalogue can serve the file gzip-compressed (`.ontospy-sqlite.gz`).
 - Text is UTF-8. IRIs are stored in full, never as CURIEs.
@@ -29,7 +29,7 @@ Stored in the `manifest` table as key/value text, and mirrored in `<id>.manifest
 
 | Key | Example | Notes |
 |---|---|---|
-| `format_version` | `0.1` | §2 |
+| `format_version` | `0.1` | [Versioning](#2-versioning) |
 | `id` | `fibo-fnd` | Lowercase slug. With the Origin, identifies the ontology in a Library |
 | `title` | `FIBO Foundations` | From the catalogue entry or `--title`; else the `owl:Ontology` header's `dcterms:title` or `dc:title` (FOAF has only `dc:title`); else its best label; else the id |
 | `description` | | Same order as `title` |
@@ -39,9 +39,9 @@ Stored in the `manifest` table as key/value text, and mirrored in `<id>.manifest
 | `producer` | `ontospy 2.8 (catalogue)` | Ontospy version, plus `catalogue` or `user` |
 | `build_date` | `2026-11-28T14:00:00Z` | ISO 8601, UTC |
 | `source_files` | JSON array | The files merged into this index, in load order: URLs in full, local files by name only (an index shared with others shouldn't carry the builder's paths) |
-| `counts` | JSON object | Entities per `kind` (§4), external entities excluded |
+| `counts` | JSON object | Entities per `kind` (see [Kinds](#4-kinds)), external entities excluded |
 | `default_lang` | `en` | The language `label` was chosen for |
-| `namespaces` | JSON array | The ontology's own namespaces, e.g. `["http://xmlns.com/foaf/0.1/"]`. From the catalogue entry or `--namespace`; else the most common `namespace` among the index's entities that aren't external (ties broken by sorting). Not the header's IRI: SKOS's header is `…/skos/core`, its entities `…/skos/core#…`. Readers use it to pick which ontology owns an IRI (§6.5) |
+| `namespaces` | JSON array | The ontology's own namespaces, e.g. `["http://xmlns.com/foaf/0.1/"]`. From the catalogue entry or `--namespace`; else the most common `namespace` among the index's entities that aren't external (ties broken by sorting). Not the header's IRI: SKOS's header is `…/skos/core`, its entities `…/skos/core#…`. Readers use it to pick which ontology owns an IRI (see [External entities](#65-external-entities)) |
 
 ## 4. Kinds
 
@@ -79,16 +79,16 @@ CREATE TABLE prefixes (
 CREATE TABLE entities (
   id          INTEGER PRIMARY KEY,     -- rowid, also the FTS rowid
   iri         TEXT NOT NULL UNIQUE,    -- exact, case-sensitive
-  kind        TEXT NOT NULL,           -- §4
+  kind        TEXT NOT NULL,           -- see Kinds
   qname       TEXT NOT NULL,           -- e.g. foaf:Person; the full IRI if no prefix fits
   local_name  TEXT NOT NULL,
   namespace   TEXT NOT NULL,           -- the IRI minus local_name
-  label       TEXT NOT NULL,           -- best label (§6.3), never empty
-  description TEXT,                    -- best description (§6.3)
+  label       TEXT NOT NULL,           -- best label (see Labels and descriptions), never empty
+  description TEXT,                    -- best description (see Labels and descriptions)
   defined_by  TEXT,                    -- rdfs:isDefinedBy, if any (e.g. the FIBO module)
   deprecated  INTEGER NOT NULL DEFAULT 0,  -- owl:deprecated true
-  external    INTEGER NOT NULL DEFAULT 0,  -- 1 = referred to but not defined (§6.5)
-  snippet     TEXT                     -- Turtle (§6.4); NULL for external entities
+  external    INTEGER NOT NULL DEFAULT 0,  -- 1 = referred to but not defined (see External entities)
+  snippet     TEXT                     -- Turtle (see Snippets); NULL for external entities
 );
 CREATE INDEX entities_kind ON entities(kind, label);
 
@@ -102,7 +102,7 @@ CREATE INDEX labels_entity ON labels(entity_id);
 
 CREATE TABLE edges (
   subject_id INTEGER NOT NULL REFERENCES entities(id),
-  predicate  TEXT NOT NULL,            -- full IRI, one of §6.2
+  predicate  TEXT NOT NULL,            -- full IRI, one of those listed in Edges
   object_id  INTEGER NOT NULL REFERENCES entities(id),
   inferred   INTEGER NOT NULL DEFAULT 0  -- 1 = not asserted, e.g. domain inherited from a superproperty
 );
@@ -152,7 +152,7 @@ Edges are taken from the raw graph, not only from Ontospy's resolved parents. On
 | `skos:related` | as asserted | Symmetric |
 | `skos:inScheme` | concept → scheme | `skos:topConceptOf` and inverted `skos:hasTopConcept` are also stored as `skos:topConceptOf` |
 
-Every object of an edge must be a row in `entities`: if the graph doesn't define it, it is added as an external entity (§6.5). Self-loops (`X subClassOf X`) are dropped.
+Every object of an edge must be a row in `entities`: if the graph doesn't define it, it is added as an external entity (see [External entities](#65-external-entities)). Self-loops (`X subClassOf X`) are dropped.
 
 ### 6.3 Labels and descriptions
 
@@ -168,7 +168,7 @@ Every object of an edge must be a row in `entities`: if the graph doesn't define
 
 An entity is **external** when it is referred to (as an edge object) but no triple in the graph has it as subject. It gets a row with `external = 1`, a `label` from the local name, and no snippet.
 
-While base schemas are hidden (§6.1, the default), every IRI in the RDF, RDFS, OWL and XSD namespaces is external, even when the graph says something about it: FOAF gives `owl:Thing` a label, which would otherwise make FOAF its definer. Readers resolve external entities by IRI against the other indexes in the Library.
+While base schemas are hidden (see [Sources and imports](#61-sources-and-imports), the default), every IRI in the RDF, RDFS, OWL and XSD namespaces is external, even when the graph says something about it: FOAF gives `owl:Thing` a label, which would otherwise make FOAF its definer. Readers resolve external entities by IRI against the other indexes in the Library.
 
 An entity that the graph describes only in passing, such as `geo:SpatialThing` declared in FOAF with a label, is **not** external: the index defines it, and its `namespace` shows where it comes from.
 
@@ -203,7 +203,7 @@ There is one `search` row per entity that isn't external, with the same rowid as
 - `words`: the local name split on camelCase, `_` and `-` (`SpatialThing` → `Spatial Thing`), so a search for "thing" finds it;
 - `description`.
 
-Ranking is the reader's job. The query in §7 shows the intended order.
+Ranking is the reader's job. The query in [What a reader runs](#7-what-a-reader-runs) shows the intended order.
 
 ## 7. What a reader runs
 
@@ -252,7 +252,7 @@ Checks beyond the golden files:
 - every `edges` object exists in `entities`;
 - no `label` is empty;
 - no two `iri` values differ only by case unless the source has both;
-- the FIBO module's index opens and answers the §7 queries;
+- the FIBO module's index opens and answers the queries in [What a reader runs](#7-what-a-reader-runs);
 - an index whose `format_version` is unknown is refused by the reference reader in the tests.
 
 ## 9. Distribution notes
@@ -262,8 +262,8 @@ Checks beyond the golden files:
 
 ## 10. Design decisions
 
-1. **Labels.** The index uses Ontospy's `bestLabel()` rather than a rule of its own (§6.3), so it agrees with the HTML docs.
-2. **External entities.** An entity is external when no triple has it as subject (§6.5); its `kind` comes from the edge that refers to it, and the manifest's `namespaces` decide which ontology owns an IRI.
-3. **Shapes.** Not in v0.1; planned for 0.2 (§4).
-4. **Ontologies in several files.** FIBO FND (release 2026Q3) is indexed from every `FND/**/*.rdf` except the `AllFND*` aggregators (57 modules). The ontologies it imports, such as OMG Commons and LCC, get indexes of their own, and references to them are resolved across a Library. The tests use `FND/Parties/Parties.rdf` (§8).
+1. **Labels.** The index uses Ontospy's `bestLabel()` rather than a rule of its own (see [Labels and descriptions](#63-labels-and-descriptions)), so it agrees with the HTML docs.
+2. **External entities.** An entity is external when no triple has it as subject (see [External entities](#65-external-entities)); its `kind` comes from the edge that refers to it, and the manifest's `namespaces` decide which ontology owns an IRI.
+3. **Shapes.** Not in v0.1; planned for 0.2 (see [Kinds](#4-kinds)).
+4. **Ontologies in several files.** FIBO FND (release 2026Q3) is indexed from every `FND/**/*.rdf` except the `AllFND*` aggregators (57 modules). The ontologies it imports, such as OMG Commons and LCC, get indexes of their own, and references to them are resolved across a Library. The tests use `FND/Parties/Parties.rdf` (see [Tests](#8-tests)).
 5. **The extension.** `.ontospy-sqlite`, and nothing else (no `.sqlite` fallback).
