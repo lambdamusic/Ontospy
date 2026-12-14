@@ -1,11 +1,10 @@
 ---
 title: Index format
-nav_order: 6
 ---
 
 # Ontospy index format, v0.1
 
-An **index** is a self-contained SQLite file that holds one ontology in a form a reader can browse and search without parsing RDF. `ontospy index` produces it (see [Command line](command-line.html#building-an-index)); the first reader is an iOS app for browsing ontologies.
+An **index** is a self-contained SQLite file that holds one ontology in a form a reader can browse and search without parsing RDF. `ontospy index` produces it (see [Command line](command-line.md#building-an-index)); the first reader is an iOS app for browsing ontologies.
 
 Status: v0.1, first released with Ontospy 2.8. Changes follow §2; the main design decisions are recorded in §10.
 

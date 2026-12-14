@@ -1,6 +1,5 @@
 ---
 title: Changelog
-nav_order: 8
 ---
 
 # Changelog

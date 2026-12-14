@@ -1,6 +1,5 @@
 ---
 title: Command line
-nav_order: 4
 ---
 
 # Command line
@@ -63,7 +62,7 @@ Options:
 
 ## Building an index
 
-`ontospy index` turns one or more ontology files into an **index**: a single SQLite file, `<id>.ontospy-sqlite`, with the ontology's entities, hierarchy, labels, annotations, a Turtle snippet for each entity and a full-text search table, for apps that browse ontologies without parsing RDF. A copy of its manifest is written next to it as `<id>.manifest.json`. The format is described in [Index format](index-spec.html).
+`ontospy index` turns one or more ontology files into an **index**: a single SQLite file, `<id>.ontospy-sqlite`, with the ontology's entities, hierarchy, labels, annotations, a Turtle snippet for each entity and a full-text search table, for apps that browse ontologies without parsing RDF. A copy of its manifest is written next to it as `<id>.manifest.json`. The format is described in [Index format](index-spec.md).
 
 ```bash
 $ ontospy index http://xmlns.com/foaf/spec/index.rdf --id foaf
@@ -106,8 +105,8 @@ Options:
 
 ## The other commands
 
--   `ontospy gendocs`: generate documentation for an ontology, see [Generating documentation](gendocs.html)
+-   `ontospy gendocs`: generate documentation for an ontology, see [Generating documentation](gendocs.md)
 -   `ontospy lib`: work with a local library of ontologies, so they can be quickly reloaded later: list and open them (`--show`), or fill the library with some popular ones (`--bootstrap`)
--   `ontospy shell`: an interactive mode for exploring ontologies, optionally preloaded with an RDF source (requires the [shell extra](installation.html#standard-version-plus-shell))
+-   `ontospy shell`: an interactive mode for exploring ontologies, optionally preloaded with an RDF source (requires the [shell extra](installation.md#standard-version-plus-shell))
 -   `ontospy ser`: convert an RDF graph to another serialization, eg RDF/XML to Turtle (`-f`)
 -   `ontospy utils`: test a JSON-LD file in the online playground (`-j`), or find ontologies in online repositories like LOV or prefix.cc (`-d`)
