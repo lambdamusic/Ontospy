@@ -32,6 +32,24 @@ def test_lov_latest_file():
 	assert g.all_classes
 
 
+def test_obo_registry():
+	"""The OBO Foundry registry answers, with active ontologies that have a PURL (backlog #58)."""
+	r = actions.requests.get(actions.OBO_REGISTRY, timeout=60)
+	r.raise_for_status()
+	active = [x for x in r.json()["ontologies"] if x.get("activity_status") == "active" and x.get("ontology_purl")]
+	assert len(active) > 100
+	assert all(x.get("id") for x in active)
+
+
+def test_obo_size_and_load():
+	"""A small OBO ontology: its size is reported uncompressed, and it loads."""
+	url = actions.OBO_PURL + "pw.owl"
+	size = actions._remote_size(url)
+	assert size and size > 1024 * 1024  # about 5 MB; compressed it would be much less
+	g = Ontospy(url, verbose=False)
+	assert len(g.all_classes) > 1000
+
+
 @pytest.mark.parametrize("uri", BOOTSTRAP_ONTOLOGIES)
 def test_bootstrap_ontology_loads(uri):
 	"""Each ontology `ontospy lib --bootstrap` imports still loads."""

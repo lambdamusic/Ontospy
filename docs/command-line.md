@@ -109,4 +109,4 @@ Options:
 -   `ontospy lib`: work with a local library of ontologies, so they can be quickly reloaded later: list and open them (`--show`), or fill the library with some popular ones (`--bootstrap`)
 -   `ontospy shell`: an interactive mode for exploring ontologies, optionally preloaded with an RDF source (requires the [shell extra](installation.md#standard-version-plus-shell))
 -   `ontospy ser`: convert an RDF graph to another serialization, eg RDF/XML to Turtle (`-f`)
--   `ontospy utils`: test a JSON-LD file in the online playground (`-j`), or find ontologies in the [Linked Open Vocabularies](https://lov.linkeddata.es) directory and import them (`-d`)
+-   `ontospy utils`: test a JSON-LD file in the online playground (`-j`), or find ontologies in the [Linked Open Vocabularies](https://lov.linkeddata.es) or [OBO Foundry](https://obofoundry.org) directories and import them (`-d`)

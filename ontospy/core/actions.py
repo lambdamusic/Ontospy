@@ -331,25 +331,109 @@ def action_import_folder(location):
 
 
 def action_webimport(hrlinetop=False):
-    """ find an ontology in an online directory (LOV) and import it
+    """ find an ontology in an online directory and import it
     2026-12-14: prefix.cc dropped (backlog #54): its https certificate expired in
-    Dec 2025, and most of its entries are namespaces that don't load as ontologies
+    Dec 2025, and most of its entries are namespaces that don't load as ontologies.
+    OBO Foundry added (backlog #58)
     """
-    if hrlinetop:
-        printDebug("----------")
-    printDebug("Searching Linked Open Vocabularies (https://lov.linkeddata.es)")
-    text = "Search for a specific keyword? (enter=show all, q=quit)\n"
-    var = input(text + "> ")
-    keyword = var.strip().lower()
-    if keyword == "q":
-        return None
+    DIRECTORIES = [
+        ("Linked Open Vocabularies (LOV), web vocabularies: https://lov.linkeddata.es", _import_LOV),
+        ("OBO Foundry, life-science ontologies: https://obofoundry.org", _import_OBO),
+    ]
+    while True:
+        if hrlinetop:
+            printDebug("----------")
+        text = "Please select which online directory to search: (enter=quit)\n"
+        for n, (name, _) in enumerate(DIRECTORIES, 1):
+            text += "%d) %s\n" % (n, name)
+        var = input(text + "> ").strip()
+        if var in ("", "q"):
+            return None
+        try:
+            import_fn = DIRECTORIES[int(var) - 1][1]
+            break
+        except (ValueError, IndexError):
+            printDebug("Invalid selection. Please try again.", "important")
+
+    printDebug("----------")
+    text = "Search for a specific keyword? (enter=show all)\n"
+    keyword = input(text + "> ").strip().lower()
 
     try:
-        _import_LOV(keyword=keyword)
+        import_fn(keyword=keyword)
     except Exception as e:
         printDebug("Sorry, the online repository seems to be unreachable (%s)." % e)
 
     return True
+
+
+# Above this size, `utils -d` shows an estimate and asks before loading an ontology.
+# Measured 2026-12-14 on OBO ontologies: Ontospy needs roughly 1 second and 40 MB of
+# memory per MB of RDF/XML (MRO, 64 MB: 62 s and 2.7 GB).
+LARGE_FILE_MB = 30
+
+
+def _remote_size(url):
+    """The size in bytes of the file at url, or None if the server doesn't say.
+    Asks for the uncompressed size: with gzip, eg GitHub reports the compressed one."""
+    try:
+        r = requests.head(url, allow_redirects=True, timeout=30,
+                          headers={"Accept-Encoding": "identity"})
+        n = r.headers.get("Content-Length")
+        return int(n) if r.status_code < 400 and n and n.isdigit() else None
+    except Exception:
+        return None
+
+
+def _confirm_size(url, hint=""):
+    """Show the size of the file at url; if it's large, estimate the time and memory
+    Ontospy will need and ask before going on (default No). True to go on."""
+    size = _remote_size(url)
+    if size is None:
+        return True
+    mb = size / (1024 * 1024)
+    printDebug("Size: %s" % ("%.1f MB" % mb if mb >= 1 else "%d KB" % max(1, round(size / 1024))))
+    if mb <= LARGE_FILE_MB:
+        return True
+    minutes = max(1, round(mb / 60))
+    printDebug(
+        "This is a large file: loading it may take about %d minute%s and %.0f GB of memory."
+        % (minutes, "" if minutes == 1 else "s", max(1, mb * 40 / 1024)), "important")
+    if hint:
+        printDebug(hint)
+    return click.confirm("Load it anyway?", default=False)
+
+
+def _pick_and_import(options, label, resolve):
+    """Print the options as a numbered list (label(x) gives each line), ask which one
+    to load, load it (resolve(x) gives its URL) and offer to save it to the library."""
+    printDebug("----------\n%d results found.\n----------" % len(options))
+    if not options:
+        return
+    for counter, x in enumerate(options, 1):
+        printDebug(click.style("[%d] " % counter, fg='blue') + label(x), err=True)
+
+    while True:
+        var = input(Style.BRIGHT + "=====\nSelect ID to import: (q=quit)\n" + Style.RESET_ALL)
+        if var.strip() == "q":
+            return
+        try:
+            choice = options[int(var) - 1]
+        except (ValueError, IndexError):
+            printDebug("Invalid selection. Please try again.", "important")
+            continue
+        try:
+            url, hint = resolve(choice)
+            printDebug(Fore.RED + "\n---------\n" + url + "\n---------" + Style.RESET_ALL)
+            if not _confirm_size(url, hint):
+                continue
+            action_analyze([url])
+            if click.confirm('=====\nDo you want to save to your local library?'):
+                action_import(url)
+            return
+        except Exception:
+            printDebug("Error retrieving file. Import failed.")
+            continue
 
 
 LOV_API = "https://lov.linkeddata.es/dataset/api/v2/vocabulary/"
@@ -378,60 +462,53 @@ def _import_LOV(baseuri=LOV_API + "list", keyword=""):
     2026-12-14: the API moved from /dataset/lov/api/v2/ to /dataset/api/v2/; a selected
     vocabulary is loaded from LOV's copy of its latest version, else from its URI
     """
-
     printDebug("----------\nReading source... <%s>" % baseuri)
     query = requests.get(baseuri, params={}, timeout=60)
     query.raise_for_status()
-    all_options = query.json()
-    options = []
+    options = [
+        x for x in query.json()
+        if not keyword or keyword in x['uri'].lower()
+        or keyword in x['titles'][0]['value'].lower() or keyword in x['nsp'].lower()
+    ]
+    _pick_and_import(
+        options,
+        label=lambda x: click.style(x['uri'] + " ==> ", fg='black') + click.style(x['titles'][0]['value'], fg='red'),
+        resolve=lambda x: (_lov_latest_file(x.get('prefix')) or x['uri'], ""),
+    )
 
-    # pre-filter if necessary
-    if keyword:
-        for x in all_options:
-            if keyword in x['uri'].lower() or keyword in x['titles'][0][
-                    'value'].lower() or keyword in x['nsp'].lower():
-                options.append(x)
-    else:
-        options = all_options
 
-    printDebug("----------\n%d results found.\n----------" % len(options))
+OBO_REGISTRY = "https://obofoundry.org/registry/ontologies.jsonld"
+OBO_PURL = "http://purl.obolibrary.org/obo/"
 
-    if options:
-        # display:
-        counter = 1
-        for x in options:
-            uri, title, ns = x['uri'], x['titles'][0]['value'], x['nsp']
-            # print("%s ==> %s" % (d['titles'][0]['value'], d['uri']))
-            printDebug(
-                click.style("[%d]" % counter, fg='blue') +
-                click.style(uri + " ==> ", fg='black') +
-                click.style(title, fg='red'), 
-                err=True)
 
-            counter += 1
+def _obo_hint(x):
+    """For a large OBO ontology: its slim editions, if it publishes any (eg NCBITaxon's taxslim)."""
+    slims = [p["id"] for p in x.get("products", [])
+             if p.get("id", "").endswith("slim.owl")]
+    if not slims:
+        return ""
+    return "A smaller edition is available: " + ", ".join("<%s%s>" % (OBO_PURL, s) for s in slims)
 
-        while True:
-            var = input(Style.BRIGHT +
-                        "=====\nSelect ID to import: (q=quit)\n" +
-                        Style.RESET_ALL)
-            if var == "q":
-                break
-            else:
-                try:
-                    _id = int(var)
-                    choice = options[_id - 1]
-                    ontouri = _lov_latest_file(choice.get('prefix')) or choice['uri']
-                    printDebug(Fore.RED + "\n---------\n" + ontouri +
-                          "\n---------" + Style.RESET_ALL)
-                    action_analyze([ontouri])
-                    if click.confirm(
-                            '=====\nDo you want to save to your local library?'
-                    ):
-                        action_import(ontouri)
-                    return
-                except:
-                    printDebug("Error retrieving file. Import failed.")
-                    continue
+
+def _import_OBO(baseuri=OBO_REGISTRY, keyword=""):
+    """
+    Import an ontology from the OBO Foundry registry (backlog #58): its active ontologies,
+    each loaded from its PURL. Some are very large (NCBITaxon is 2 GB), so the size is
+    checked before loading, see _confirm_size().
+    """
+    printDebug("----------\nReading source... <%s>" % baseuri)
+    query = requests.get(baseuri, timeout=60)
+    query.raise_for_status()
+    options = [
+        x for x in query.json().get("ontologies", [])
+        if x.get("activity_status") == "active" and x.get("ontology_purl")
+        and (not keyword or keyword in x.get("id", "").lower() or keyword in x.get("title", "").lower())
+    ]
+    _pick_and_import(
+        options,
+        label=lambda x: click.style(x['id'] + " ==> ", fg='black') + click.style(x.get('title', ''), fg='red'),
+        resolve=lambda x: (x['ontology_purl'], _obo_hint(x)),
+    )
 
 
 def action_bootstrap(verbose=False):
