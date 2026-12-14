@@ -37,12 +37,15 @@ ONTOSPY_LOCAL_CACHE_TOP = ONTOSPY_LOCAL + "/.cache/"
 
 ONTOSPY_LIBRARY_DEFAULT = ONTOSPY_LOCAL + "/models/"
 
+# checked 2026-12-14: each of these loads (backlog #54)
 BOOTSTRAP_ONTOLOGIES = [
     "http://xmlns.com/foaf/spec/",
-    "http://purl.org/dc/terms/",
+    # purl.org/dc/terms/ answers 403 to ontospy's request; the file it redirects to
+    "https://www.dublincore.org/specifications/dublin-core/dcmi-terms/dublin_core_terms.ttl",
     "http://rdfs.org/sioc/ns#",
-    "http://www.w3.org/2008/05/skos#",
-    "http://rdfs.org/ns/void#",
+    "http://www.w3.org/2004/02/skos/core",
+    # rdfs.org/ns/void# redirects to vocab.deri.ie, which no longer answers; LOV's copy
+    "https://lov.linkeddata.es/dataset/lov/vocabs/void/versions/2011-03-06.n3",
     "http://purl.org/goodrelations/v1",
     "http://www.ontologydesignpatterns.org/ont/dul/DUL.owl",
     "http://www.ifomis.org/bfo/1.1",

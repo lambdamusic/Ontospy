@@ -10,6 +10,7 @@ All rights reserved.
 from colorama import Fore, Style
 
 import os, os.path
+import re
 import shutil
 import requests
 import platform
@@ -243,6 +244,7 @@ def action_import(location, verbose=True):
     location = str(location)  # prevent errors from unicode being passed
 
     # 1) extract file from location and save locally
+    get_or_create_home_repo()  # the library folder may not exist yet, eg from `utils -d`
     ONTOSPY_LOCAL_MODELS = get_home_location()
     fullpath = ""
 
@@ -262,7 +264,7 @@ def action_import(location, verbose=True):
             final_location = res.geturl()  # after 303 redirects
             printDebug("Saving data from <%s>" % final_location, "green")
             # filename = final_location.split("/")[-1] or final_location.split("/")[-2]
-            filename = location.replace("http://", "").replace("/", "_")
+            filename = re.sub(r"^https?://", "", location).replace("/", "_")
             if not filename.lower().endswith(
                 ('.rdf', '.owl', '.rdfs', '.ttl', '.n3')):
                 filename = filename + ".rdf"
@@ -329,53 +331,57 @@ def action_import_folder(location):
 
 
 def action_webimport(hrlinetop=False):
-    """ select from the available online directories for import """
-    DIR_OPTIONS = {1: "https://lov.linkeddata.es/", 2: "https://prefix.cc/popular/"}
-    selection = None
-    while True:
-        if hrlinetop:
-            printDebug("----------")
-        text = "Please select which online directory to scan: (enter=quit)\n"
-        for x in DIR_OPTIONS:
-            text += "%d) %s\n" % (x, DIR_OPTIONS[x])
-        var = input(text + "> ")
-        if var == "q" or var == "":
-            return None
-        else:
-            try:
-                selection = int(var)
-                test = DIR_OPTIONS[selection]  #throw exception if number wrong
-                break
-            except:
-                printDebug("Invalid selection. Please try again.", "important")
-                continue
-
-    printDebug("----------")
-    text = "Search for a specific keyword? (enter=show all)\n"
+    """ find an ontology in an online directory (LOV) and import it
+    2026-12-14: prefix.cc dropped (backlog #54): its https certificate expired in
+    Dec 2025, and most of its entries are namespaces that don't load as ontologies
+    """
+    if hrlinetop:
+        printDebug("----------")
+    printDebug("Searching Linked Open Vocabularies (https://lov.linkeddata.es)")
+    text = "Search for a specific keyword? (enter=show all, q=quit)\n"
     var = input(text + "> ")
-    keyword = var
+    keyword = var.strip().lower()
+    if keyword == "q":
+        return None
 
     try:
-        if selection == 1:
-            _import_LOV(keyword=keyword)
-        elif selection == 2:
-            _import_PREFIXCC(keyword=keyword)
-    except:
-        printDebug("Sorry, the online repository seems to be unreachable.")
+        _import_LOV(keyword=keyword)
+    except Exception as e:
+        printDebug("Sorry, the online repository seems to be unreachable (%s)." % e)
 
     return True
 
 
-def _import_LOV(
-        baseuri="https://lov.linkeddata.es/dataset/lov/api/v2/vocabulary/list",
-        keyword=""):
+LOV_API = "https://lov.linkeddata.es/dataset/api/v2/vocabulary/"
+
+
+def _lov_latest_file(prefix):
+    """
+    The URL of LOV's own copy of the latest version of a vocabulary, or None.
+    LOV keeps a copy of each version it has seen, so the vocabulary can be loaded
+    even when its own URI no longer resolves (eg VoID's rdfs.org/ns/void).
+    """
+    try:
+        info = requests.get(LOV_API + "info", params={"vocab": prefix}, timeout=30).json()
+        versions = [v for v in info.get("versions", []) if v.get("fileURL")]
+    except Exception:
+        return None
+    if not versions:
+        return None
+    return max(versions, key=lambda v: v.get("issued", ""))["fileURL"]
+
+
+def _import_LOV(baseuri=LOV_API + "list", keyword=""):
     """
     Import schemas URI from json list at https://lov.linkeddata.es
     2022-05-26: updated URL https://github.com/lambdamusic/Ontospy/issues/110
+    2026-12-14: the API moved from /dataset/lov/api/v2/ to /dataset/api/v2/; a selected
+    vocabulary is loaded from LOV's copy of its latest version, else from its URI
     """
 
     printDebug("----------\nReading source... <%s>" % baseuri)
-    query = requests.get(baseuri, params={})
+    query = requests.get(baseuri, params={}, timeout=60)
+    query.raise_for_status()
     all_options = query.json()
     options = []
 
@@ -413,7 +419,8 @@ def _import_LOV(
             else:
                 try:
                     _id = int(var)
-                    ontouri = options[_id - 1]['uri']
+                    choice = options[_id - 1]
+                    ontouri = _lov_latest_file(choice.get('prefix')) or choice['uri']
                     printDebug(Fore.RED + "\n---------\n" + ontouri +
                           "\n---------" + Style.RESET_ALL)
                     action_analyze([ontouri])
@@ -425,58 +432,6 @@ def _import_LOV(
                 except:
                     printDebug("Error retrieving file. Import failed.")
                     continue
-
-
-def _import_PREFIXCC(keyword=""):
-    """
-    List models from web catalog (prefix.cc) and ask which one to import
-    2015-10-10: originally part of main ontospy; now standalone only
-    2016-06-19: eliminated dependency on extras.import_web
-    2022-05-26: added https URL
-    """
-    SOURCE = "https://prefix.cc/popular/all.file.vann"
-    options = []
-
-    printDebug("----------\nReading source...")
-    g = Ontospy(SOURCE, verbose=False)
-
-    for x in g.all_ontologies:
-        if keyword:
-            if keyword in unicode(x.prefix).lower() or keyword in unicode(
-                    x.uri).lower():
-                options += [(unicode(x.prefix), unicode(x.uri))]
-        else:
-            options += [(unicode(x.prefix), unicode(x.uri))]
-
-    printDebug("----------\n%d results found." % len(options))
-
-    counter = 1
-    for x in options:
-        printDebug(Fore.BLUE + Style.BRIGHT + "[%d]" % counter +
-              Style.RESET_ALL + x[0] + " ==> " + Fore.RED + x[1] + 
-              Style.RESET_ALL)
-        # printDebug(Fore.BLUE + x[0] + " ==> " + x[1])
-        counter += 1
-
-    while True:
-        var = input(Style.BRIGHT + "=====\nSelect ID to import: (q=quit)\n" +
-                    Style.RESET_ALL)
-        if var == "q":
-            break
-        else:
-            try:
-                _id = int(var)
-                ontouri = options[_id - 1][1]
-                printDebug(Fore.RED + "\n---------\n" + ontouri + "\n---------" +
-                      Style.RESET_ALL)
-                action_analyze([ontouri])
-                if click.confirm(
-                        '=====\nDo you want to save to your local library?'):
-                    action_import(ontouri)
-                return
-            except:
-                printDebug("Error retrieving file. Import failed.")
-                continue
 
 
 def action_bootstrap(verbose=False):

@@ -651,7 +651,7 @@ def index(ctx,
     '--discover',
     '-d',
     is_flag=True,
-    help='DISCOVER: find ontologies in online repositories like LOV or Prefix.cc'
+    help='DISCOVER: find ontologies in the Linked Open Vocabularies (LOV) directory and import them'
 )
 @click.option(
     '--verbose', '-v', is_flag=True, help='VERBOSE: print out debug messages.')
