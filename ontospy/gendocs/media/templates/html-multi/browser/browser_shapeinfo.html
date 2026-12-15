@@ -5,6 +5,7 @@
 
 
 {% extends "html-multi/base.html" %}
+{% from "html-multi/browser/family_tree.html" import family_tree %}
 {% import "html-multi/browser/shacl_macros.html" as shacl %}
 
 
@@ -42,44 +43,7 @@
     <hr>  {# horizontal rule #}
 
     {# Tree diagram #}
-    <div class="tree-container">
-      <div class="tree">
-        <ul>
-          {% if each.parents() %}
-            {% for s in each.parents() %}
-              <li>
-              <a href="shape-{{s.qname|slugify}}.html" title="'{{s.bestLabel()}}'{% if s.bestDescription() %} - {{s.bestDescription()|truncatewords(20)}}{% endif %}">{{s.title}}</a>
-                <ul>
-                  <li><a style="font-weight: bold;" title="'{{each.bestLabel()}}'{% if each.bestDescription() %} - {{each.bestDescription()|truncatewords(20)}}{% endif %}">{{each.title}}</a>
-                  {% if each.children()  %}
-                    <ul>
-                      {% for s in each.children() %}
-                        <li><a href="shape-{{s.qname|slugify}}.html" title="'{{s.bestLabel()}}'{% if s.bestDescription() %} - {{s.bestDescription()|truncatewords(20)}}{% endif %}">{{s.title}}</a></li>
-                      {% endfor %}
-                    </ul>
-                  {% endif %}
-                  </li>
-                </ul>
-              </li>
-            {% endfor %}
-          {% else %}
-            <li><a href="entities-tree-classes.html">sh:Shape</a>
-              <ul>
-                <li><a style="font-weight: bold;" title="'{{each.bestLabel()}}'{% if each.bestDescription() %} - {{each.bestDescription()|truncatewords(20)}}{% endif %}">{{each.title}}</a>
-                  {% if each.children()  %}
-                    <ul>
-                      {% for s in each.children() %}
-                        <li><a href="shape-{{s.qname|slugify}}.html" title="'{{s.bestLabel()}}'{% if s.bestDescription() %} - {{s.bestDescription()|truncatewords(20)}}{% endif %}">{{s.title}}</a></li>
-                      {% endfor %}
-                    </ul>
-                  {% endif %}
-                </li>
-              </ul>
-            </li>
-          {% endif %}
-        </ul>
-      </div>
-    </div>
+    {{ family_tree(each, each.parents(), each.children(), "sh:Shape", "entities-tree-shapes.html") }}
 
 
 

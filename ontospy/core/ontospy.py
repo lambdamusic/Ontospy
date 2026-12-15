@@ -785,6 +785,8 @@ class Ontospy(object):
 
 				if not test_existing_indiv:
 					instance = RdfEntity(uri, c.uri, c.namespaces)
+					# its page is individual-*.html, like class-*.html for classes (backlog #60)
+					instance.slug = "individual-" + slugify(instance.qname)
 					instance.triples = self.sparqlHelper.entityTriples(
 						instance.uri)
 					instance._buildGraph()  # force construction of mini graph

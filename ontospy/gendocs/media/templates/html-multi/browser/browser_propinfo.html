@@ -1,4 +1,5 @@
 {% extends "html-multi/base.html" %}
+{% from "html-multi/browser/family_tree.html" import family_tree %}
 
 
 {% block navbar %}
@@ -47,54 +48,7 @@
 
 
 
-            <div class="tree-container">
-            <div class="tree">
-                <ul>
-                    {% if each.parents() %}
-
-                        {% for s in each.parents() %}
-
-                        <li>
-
-                          <a href="{{s.slug}}.html" title="'{{s.bestLabel()}}'{% if s.bestDescription() %} - {{s.bestDescription()|truncatewords(20)}}{% endif %}">{{s.title}}</a>
-
-                          <ul>
-
-                            <li><a style="font-weight: bold;" title="'{{each.bestLabel()}}'{% if each.bestDescription() %} - {{each.bestDescription()|truncatewords(20)}}{% endif %}">{{each.title}}</a>
-                            {% if each.children()  %}
-                                <ul>
-                                  {% for s in each.children() %}<li><a href="{{s.slug}}.html" title="'{{s.bestLabel()}}'{% if s.bestDescription() %} - {{s.bestDescription()|truncatewords(20)}}{% endif %}">{{s.title}}</a></li>{% endfor %}
-                                </ul>
-                            {% endif %}
-                              </li>
-
-                          </ul>
-
-                          </li>
-                        {% endfor %}
-
-                    {% else %}
-
-                        <li><a href="entities-tree-properties.html">{{each.rdftype_qname|default("rdf:Property", true)}}</a>
-
-                          <ul>
-                            <li><a style="font-weight: bold;" title="'{{each.bestLabel()}}'{% if each.bestDescription() %} - {{each.bestDescription()|truncatewords(20)}}{% endif %}">{{each.title}}</a>
-
-                            {% if each.children()  %}
-                                <ul>
-                                  {% for s in each.children() %}<li><a href="{{s.slug}}.html" title="'{{s.bestLabel()}}'{% if s.bestDescription() %} - {{s.bestDescription()|truncatewords(20)}}{% endif %}">{{s.title}}</a></li>{% endfor %}
-                                </ul>
-                            {% endif %}
-                              </li>
-
-                          </ul>
-
-                        </li>
-                    {% endif %}
-
-                </ul>
-            </div>
-            </div>
+            {{ family_tree(each, each.parents(), each.children(), each.rdftype_qname|default("rdf:Property", true), "entities-tree-properties.html") }}
 
 
 

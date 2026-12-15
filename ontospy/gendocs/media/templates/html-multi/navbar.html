@@ -27,7 +27,7 @@
         <li {% if thispage == "properties" %}class="active"{% endif %}><a href="entities-tree-properties.html">Properties</a></li>
         {% endif %}
         {% if ontospy_graph.all_skos_concepts %}
-        <li {% if thispage == "concepts" %}class="active"{% endif %}><a href="entities-tree-concepts.html">SKOS</a></li>
+        <li {% if thispage == "concepts" %}class="active"{% endif %}><a href="entities-tree-concepts.html">Concepts</a></li>
         {% endif %}
         {% if ontospy_graph.all_shapes%}
         <li {% if thispage == "shapes" %}class="active"{% endif %}><a href="entities-tree-shapes.html">Shapes</a></li>
@@ -38,51 +38,7 @@
         <li {% if thispage == "statistics" %}class="active"{% endif %} ><a href="statistics.html">Statistics</a></li>
 
 
-{% if 0 %}
-        <li class="dropdown {% if thispage == "classes" or thispage == "properties" or thispage == "concepts" %}active{% endif %} " >
-          <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">Entities Tree <span class="caret"></span></a>
-          <ul class="dropdown-menu">
-            {% if ontospy_graph.all_classes%}
-            <li><a {% if thispage == "classes" %}class="active"{% endif %}href="entities-tree-classes.html">Classes</a>
-            </li>
-            {% endif %}
-            {% if ontospy_graph.all_properties %}
-            <li><a {% if thispage == "properties" %}class="active"{% endif %} href="entities-tree-properties.html">Properties</a>
-            </li>
-            {% endif %}
-            {% if ontospy_graph.all_skos_concepts %}
-            <li><a {% if thispage == "concepts" %}class="active"{% endif %}href="entities-tree-concepts.html">Concepts</a>
-            </li>
-            {% endif %}
-          </ul>
-      </li>
-{% endif %}
-
-{% if 0 %}
-        <li {% if thispage == "visualizations" %}class="active"{% endif %} ><a href="visualizations.html">Visualizations</a></li>
-
-          <li class="dropdown" >
-          <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">Dropdown <span class="caret"></span></a>
-          <ul class="dropdown-menu">
-            <li><a href="#">Action</a></li>
-            <li><a href="#">Another action</a></li>
-            <li><a href="#">Something else here</a></li>
-            <li role="separator" class="divider"></li>
-            <li class="dropdown-header">Nav header</li>
-            <li><a href="#">Separated link</a></li>
-            <li><a href="#">One more separated link</a></li>
-          </ul>
-        </li>
-{% endif %}
       </ul>
-      {% if 0 %}
-      <form class="navbar-form navbar-right" action="" method="get">
-        <div class="form-group">
-          <input type="text" name="q" class="form-control" placeholder="Search">
-        </div>
-        <button type="submit" class="btn btn-default">Go</button>
-      </form>
-      {% endif %}
     </div><!--/.nav-collapse -->
 
   </div>

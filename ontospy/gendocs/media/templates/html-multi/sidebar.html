@@ -28,6 +28,11 @@
           </li>
         {% endif %}
 
+        {% if ontospy_graph.all_shapes %}
+          <li class="-second-level sidebar-section" id="sd_shapes" data-section="shapes"><a {% if thispage == "shapes" %}class="active" {% endif %}href="entities-tree-shapes.html">Shapes ({{ontospy_graph.all_shapes|length}})</a>
+          </li>
+        {% endif %}
+
         {% if ontospy_graph.all_individuals %}
           <li class="-second-level sidebar-section" id="sd_individuals" data-section="individuals"><a {% if thispage == "individuals" %}class="active" {% endif %}href="entities-tree-individuals.html">Individuals ({{ontospy_graph.all_individuals|length}})</a>
           </li>

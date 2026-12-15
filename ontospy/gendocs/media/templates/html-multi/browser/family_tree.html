@@ -1,0 +1,42 @@
+{# The small tree at the top of an entity page: each parent, the entity (in bold) under
+   it, and the entity's children. With no parents, the root is the kind's top
+   (owl:Thing, rdf:Property...) linked to the kind's tree page. Individuals pass their
+   classes as parents and no children. One macro for the five entity pages (backlog #60). #}
+
+{% macro entity_link(e) -%}
+<a href="{{e.slug}}.html" title="'{{e.bestLabel()}}'{% if e.bestDescription() %} - {{e.bestDescription()|truncatewords(20)}}{% endif %}">{{e.title}}</a>
+{%- endmacro %}
+
+{% macro this_entity(each, children) -%}
+<li><a style="font-weight: bold;" title="'{{each.bestLabel()}}'{% if each.bestDescription() %} - {{each.bestDescription()|truncatewords(20)}}{% endif %}">{{each.title}}</a>
+  {% if children %}
+    <ul>
+      {% for c in children %}<li>{{ entity_link(c) }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+</li>
+{%- endmacro %}
+
+{% macro family_tree(each, parents, children, root_label, root_page) %}
+<div class="tree-container">
+  <div class="tree">
+    <ul>
+      {% if parents %}
+        {% for p in parents %}
+          <li>{{ entity_link(p) }}
+            <ul>
+              {{ this_entity(each, children) }}
+            </ul>
+          </li>
+        {% endfor %}
+      {% else %}
+        <li><a href="{{root_page}}">{{root_label}}</a>
+          <ul>
+            {{ this_entity(each, children) }}
+          </ul>
+        </li>
+      {% endif %}
+    </ul>
+  </div>
+</div>
+{% endmacro %}

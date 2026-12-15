@@ -10,6 +10,11 @@ Summary of changes.
 
 - Fix: an entity whose English label is tagged with a region (`@en-US`, `@en-GB`) and which also has a label in another language was titled in the other language (a regression in 2.8): FIBO BE's SpecialPurposeVehicle showed "fonds commun de placement". A label in a regional variant of the preferred language now comes right after one in the language itself, before untagged ones; the same for descriptions, and for an index's title. Of the 9,529 entities of the 35 ontologies on the examples site, 2 change. Language tags are also compared ignoring case
 - Fix: docs built from a file with no ontology header (no `owl:Ontology`, as with schema.org or Dublin Core Terms) were titled with the file's full path, so every page's title and navbar showed the builder's user name and folders (eg `/Users/<name>/rdf/schemaorg-30.1.ttl`). Now the file name alone (`schemaorg-30.1.ttl`); a URL is kept as it is. Without `-o`, `gendocs` names its output folder after the title, so that folder's name is shorter too
+- Multi-page html (`--type 2`, `html-complex`), navigation:
+    - Shapes are listed in the sidebar, like classes, properties, concepts and individuals; the navbar tab for concepts is called "Concepts" (it was "SKOS"), as everywhere else; the kinds come in the same order in the navbar, the sidebar and the A-Z page
+    - Fix: the shapes tree page's breadcrumb said "Concepts"; on a concept page with no broader concept, the root of the small tree at the top linked to the properties tree, and on a shape page to the classes tree; now each links to its own kind's tree
+    - An individual's page is `individual-<name>.html` (it was `entity-<name>.html`), like `class-`, `prop-`, `concept-` and `shape-` for the other kinds. Links to the old names stop working
+    - For custom templates: the small tree at the top of the five entity pages is a macro, `family_tree` in `html-multi/browser/family_tree.html`, rather than five copies of the same markup; unused blocks (an old dropdown menu and search form in `navbar.html`, a toggle button in `base.html`) are gone
 
 ## Dec, 2026: v 2.8
 

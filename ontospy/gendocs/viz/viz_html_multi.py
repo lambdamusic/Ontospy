@@ -54,6 +54,7 @@ def sidebar_js(g):
         "classes": entries(g.all_classes),
         "properties": entries(g.all_properties),
         "concepts": entries(g.all_skos_concepts),
+        "shapes": entries(g.all_shapes),
         "individuals": entries(g.all_individuals),
     }
     # "</" escaped, in case the file is ever inlined in a <script>
