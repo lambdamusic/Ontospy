@@ -123,31 +123,62 @@ def _count_nodes(tree):
     return 1 + sum(_count_nodes(x) for x in tree.get("children", []))
 
 
+def _without(nodes, ids):
+    """A chart tree (build_D3treeStandard, build_D3bubbleChart) without the entities in
+    ids: each is dropped, and its children take its place, so they stay in the chart"""
+    out = []
+    for d in nodes:
+        if d["objid"] in ids:
+            out += _without(d.get("children", []), ids)
+        elif "children" in d:
+            d = dict(d, children=_without(d["children"], ids))
+            if not d["children"]:  # all of them deprecated: a leaf now
+                del d["children"]
+                d.setdefault("size", 1)
+            out.append(d)
+        else:
+            out.append(d)
+    return out
+
+
+def _deprecated_ids(g):
+    return {e.id for entities in (g.all_classes, g.all_properties, g.all_skos_concepts)
+            for e in entities if e.deprecated}
+
+
 def statistics_charts(g, max_pack_nodes=MAX_PACK_NODES):
-    """For the statistics page: (key, label, bubble chart tree, pack tree, number of pack
-    nodes) for each kind of entity the graph has, built as for the D3 vizs; the pack tree
-    is None when it has more than max_pack_nodes"""
+    """For the Overview: (key, label, bubble chart tree, pack tree, number of pack nodes)
+    for each kind of entity the graph has, built as for the D3 vizs; the pack tree is None
+    when it has more than max_pack_nodes. Deprecated entities are left out (backlog #66):
+    the charts show the shape of the current hierarchy"""
+    deprecated = _deprecated_ids(g)
     out = []
     for key, label, toplayer, root in [
             ("classes", "Classes", g.toplayer_classes, "owl:Thing"),
             ("properties", "Properties", g.toplayer_properties, "Properties"),
             ("concepts", "Concepts", g.toplayer_skos, "Concepts")]:
-        if toplayer:
-            pack = {'children': build_D3treeStandard(0, 99, 1, toplayer), 'name': root, 'id': "None"}
-            nodes = _count_nodes(pack)
-            out.append((key, label,
-                {'children': build_D3bubbleChart(0, 99, 1, toplayer), 'name': root, 'id': "None"},
-                pack if nodes <= max_pack_nodes else None, nodes))
+        if not toplayer:
+            continue
+        bubble = _without(build_D3bubbleChart(0, 99, 1, toplayer), deprecated)
+        pack = _without(build_D3treeStandard(0, 99, 1, toplayer), deprecated)
+        if not pack:  # all deprecated
+            continue
+        pack = {'children': pack, 'name': root, 'id': "None"}
+        nodes = _count_nodes(pack)
+        out.append((key, label, {'children': bubble, 'name': root, 'id': "None"},
+                    pack if nodes <= max_pack_nodes else None, nodes))
     return out
 
 
-def entity_info(g, max_description=300):
-    """For the drawer of the statistics page, the basics of each entity, by kind and id:
-    [title, qname, page (without .html), description (shortened), [parent ids], number of
-    children], and for properties also [domains] and [ranges], each as [id or None, name]"""
+def entity_info(g, max_description=None):
+    """For the drawer of the Overview, the basics of each entity, by kind and id:
+    [title, qname, page (without .html), description, [parent ids], number of children],
+    and for properties also [domains] and [ranges], each as [id or None, name]; plus
+    "deprecated", the ids of the deprecated ones. The description is in full, unless
+    max_description (characters) is given: on schema.org that adds 60 KB"""
     def short(text):
-        text = " ".join((text or "").split())
-        if len(text) > max_description:
+        text = "\n".join(" ".join(line.split()) for line in (text or "").strip().splitlines())
+        if max_description and len(text) > max_description:
             text = text[:max_description].rsplit(" ", 1)[0] + "…"
         return text
 
@@ -164,6 +195,7 @@ def entity_info(g, max_description=300):
         "classes": {c.id: info(c) for c in g.all_classes},
         "properties": {p.id: info(p) + [named(p.domains), named(p.ranges)] for p in g.all_properties},
         "concepts": {c.id: info(c) for c in g.all_skos_concepts},
+        "deprecated": sorted(_deprecated_ids(g)),
     }
 
 ONTOLOGY_TITLE_PREDICATES = [DCTERMS.title, DC.title, RDFS.label]

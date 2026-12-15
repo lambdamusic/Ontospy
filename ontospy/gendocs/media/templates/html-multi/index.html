@@ -158,7 +158,7 @@
 
 
       <div id="entity-drawer" aria-hidden="true">
-        <button type="button" class="close" id="entity-drawer-close" title="Close (ESC)">&times;</button>
+        <button type="button" class="btn btn-default btn-xs pull-right" id="entity-drawer-close" title="Close (Escape key)">Esc &times;</button>
         <div id="entity-drawer-contents"></div>
       </div>
 
@@ -216,6 +216,9 @@
   #entity-drawer dt {
     margin-top: 10px;
   }
+  #entity-drawer .description {
+    white-space: pre-line;  /* the description's own line breaks */
+  }
 </style>
 
 <script src="{{STATIC_URL}}libs/d3-v7/d3.v7.min.js"></script>
@@ -241,9 +244,15 @@
       drawer.style.background = pageBackground;
     }
 
+    // deprecated entities aren't in the charts, but the drawer can link to them, struck
+    // through as on the other pages
+    var deprecated = {};
+    info.deprecated.forEach(function(id) { deprecated[id] = true; });
+
     function entityLink(kind, id, name) {
       if (id != null && info[kind][id]) {
-        return "<a href='#' data-kind='" + kind + "' data-id='" + id + "'>" + escapeHtml(name || info[kind][id][0]) + "</a>";
+        return "<a href='#' data-kind='" + kind + "' data-id='" + id + "'" +
+          (deprecated[id] ? " class='deprecated'" : "") + ">" + escapeHtml(name || info[kind][id][0]) + "</a>";
       }
       return escapeHtml(name);
     }
@@ -255,9 +264,10 @@
       }
       var k = kinds[kind];
       var html = "<small class='text-muted'>" + k.name + "</small>" +
+        (deprecated[id] ? " <span class='label label-default'>deprecated</span>" : "") +
         "<h4>" + escapeHtml(e[0]) + "</h4>" +
         (e[1] != e[0] ? "<p><code>" + escapeHtml(e[1]) + "</code></p>" : "") +
-        (e[3] ? "<p>" + escapeHtml(e[3]) + "</p>" : "<p class='text-muted'>No description.</p>") +
+        (e[3] ? "<p class='description'>" + escapeHtml(e[3]) + "</p>" : "<p class='text-muted'>No description.</p>") +
         "<dl>";
       if (e[4].length) {
         html += "<dt>" + k.parents + "</dt><dd>" +
@@ -272,7 +282,7 @@
         });
       }
       html += "<dt>Direct " + k.children + "</dt><dd>" + e[5] + "</dd></dl>" +
-        "<p style='margin-top: 20px;'><a class='btn btn-primary btn-sm' href='" + e[2] + ".html'>Open the " + k.name.toLowerCase() + " page &rarr;</a></p>";
+        "<p style='margin-top: 20px;'><a class='btn btn-primary btn-sm' href='" + e[2] + ".html' target='_blank' rel='noopener'>Open the " + k.name.toLowerCase() + " page &rarr;</a></p>";
       contents.innerHTML = html;
       contents.querySelectorAll("a[data-id]").forEach(function(a) {
         a.addEventListener("click", function(event) {

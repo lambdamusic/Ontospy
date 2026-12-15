@@ -71,3 +71,33 @@ def test_deprecated_marked_in_html(tmp_path):
 	assert re.search(r'href="class-exoldship.html" class="rdfclass deprecated"', read(out, "shape-exoldshipshape.html"))
 	usage = json.loads(read(out, "usage.js")[len("var USAGE = "):].rstrip().rstrip(";"))
 	assert usage["deprecated"] == ["prop-exoldname"]
+
+
+def test_charts_leave_out_deprecated():
+	"""the Overview's charts leave the deprecated entities out (backlog #66); their
+	subclasses take their place, under the deprecated one's parent"""
+	from ..gendocs.viz.viz_html_multi import entity_info, statistics_charts
+	g = Ontospy(data=DATA, rdf_format="turtle", verbose=False)
+	charts = {key: (bubble, pack) for key, _, bubble, pack, _ in statistics_charts(g)}
+	assert "properties" not in charts  # its only property is deprecated
+	bubble, pack = charts["classes"]
+	for tree in (bubble, pack):
+		names = json.dumps(tree)
+		assert "OldShip" not in names and "Dinghy" in names
+	vessel = [d for d in pack["children"] if d["name"].endswith("Vessel")][0]
+	assert sorted(c["name"].split(":")[-1] for c in vessel["children"]) == ["Dinghy", "Ship"]
+
+	# the drawer still knows them, to strike them through
+	info = entity_info(g)
+	old = [i for i, e in info["classes"].items() if e[0].endswith("OldShip")][0]
+	assert old in info["deprecated"]
+
+
+def test_drawer_full_description(tmp_path):
+	"""the drawer shows the whole description, with its line breaks (backlog #66)"""
+	from ..gendocs.viz.viz_html_multi import entity_info
+	long = "word " * 200
+	data = DATA + '\nex:Vessel rdfs:comment """%s\n\nSecond paragraph.""" .\n' % long
+	info = entity_info(Ontospy(data=data, rdf_format="turtle", verbose=False))
+	vessel = [e for e in info["classes"].values() if e[0].endswith("Vessel")][0]
+	assert vessel[3] == long.strip() + "\n\nSecond paragraph."
