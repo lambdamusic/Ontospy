@@ -71,12 +71,12 @@ class VizFactory(object):
         If we have more than one ontology definition, use a generic title."""
         if self.ontospy_graph.all_ontologies:
             if len(self.ontospy_graph.all_ontologies) > 1:
-                return f"RDF knowledge graph ({len(self.ontospy_graph.all_ontologies)} ontologies)"
+                return f"RDF graph ({len(self.ontospy_graph.all_ontologies)} ontologies)"
             else:
                 return self.ontospy_graph.all_ontologies[0].uri
         elif self.ontospy_graph.sources:
             if len(self.ontospy_graph.sources) > 1:
-                return f"RDF knowledge graph {len(self.ontospy_graph.sources)} sources"
+                return f"RDF graph ({len(self.ontospy_graph.sources)} sources)"
             else:
                 # its file name, not its path: the path, with the builder's user name
                 # and folders, would be on every page (backlog #64)
