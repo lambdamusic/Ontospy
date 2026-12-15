@@ -178,9 +178,10 @@ class RdfEntity(object):
         facility for extrating the best available label for an entity
 
         ..This checks RFDS.label, SKOS.prefLabel and finally the qname local component:
-        a label in prefLanguage, else an untagged one, else one in any language, with
-        RDFS.label before SKOS.prefLabel at each step. Ties are broken by sorting, so the
-        result is the same on every run (#53)
+        a label in prefLanguage, else one in a regional variant of it (en-US for en),
+        else an untagged one, else one in any language, with RDFS.label before
+        SKOS.prefLabel at each step (see `languageRank`). Ties are broken by sorting, so
+        the result is the same on every run (#53)
         """
 
         if not prefLanguage:
@@ -195,11 +196,11 @@ class RdfEntity(object):
         def lang(x):
             return getattr(x, 'language', None) or ""
 
-        for wanted in (prefLanguage, ""):
+        for rank in (0, 1, 2):
             for test in candidates:
-                group = [x for x in test if lang(x) == wanted]
+                group = [x for x in test if languageRank(lang(x), prefLanguage) == rank]
                 if group and not out:
-                    out = sorted(group, key=str)[0]
+                    out = sorted(group, key=lambda x: (lang(x).lower(), str(x)))[0]
         if not out:
             for test in candidates:
                 if test and not out:

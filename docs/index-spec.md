@@ -157,7 +157,7 @@ Every object of an edge must be a row in `entities`: if the graph doesn't define
 ### 6.3 Labels and descriptions
 
 - `labels` holds every `rdfs:label`, `skos:prefLabel` and `skos:altLabel`.
-- `label` is the entity's best label for `default_lang`, in this order: a label tagged `default_lang`; an untagged label; a label in any other language; the local name. `rdfs:label` is preferred over `skos:prefLabel` at each step, and ties are broken by sorting. This is Ontospy's `bestLabel()`, so the HTML docs and the index agree, and labels are the same on every run.
+- `label` is the entity's best label for `default_lang`, in this order: a label tagged `default_lang`; a label in a regional variant of it (`en-US` or `en-GB` for `en`; tags compared ignoring case); an untagged label; a label in any other language; the local name. `rdfs:label` is preferred over `skos:prefLabel` at each step, and ties are broken by sorting. This is Ontospy's `bestLabel()`, so the HTML docs and the index agree, and labels are the same on every run.
 - `description` is `bestDescription()`: `rdfs:comment`, then `dcterms:description`, `dc:description`, `skos:definition`.
 
 ### 6.4 Snippets

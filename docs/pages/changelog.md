@@ -6,6 +6,10 @@ title: Changelog
 
 Summary of changes.
 
+## Unreleased
+
+- Fix: an entity whose English label is tagged with a region (`@en-US`, `@en-GB`) and which also has a label in another language was titled in the other language (a regression in 2.8): FIBO BE's SpecialPurposeVehicle showed "fonds commun de placement". A label in a regional variant of the preferred language now comes right after one in the language itself, before untagged ones; the same for descriptions, and for an index's title. Of the 9,529 entities of the 35 ontologies on the examples site, 2 change. Language tags are also compared ignoring case
+
 ## Dec, 2026: v 2.8
 
 - New command, `ontospy index`: builds an index of an ontology, one self-contained SQLite file (`<id>.ontospy-sqlite`) with its entities, hierarchy edges, labels, annotations, Turtle snippets and a full-text search table, for apps that browse ontologies without parsing RDF (the first is an iOS app). Several files can be merged into one index (e.g. the modules of FIBO FND). `ontospy index --dump` prints an index as JSON Lines. The format is specified in [`docs/index-spec.md`](../index-spec.md), version 0.1
