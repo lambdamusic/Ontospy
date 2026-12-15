@@ -35,6 +35,7 @@
     {# name of this shape, with "leaf node" if it has no children #}
     <h1>
         {{each.title}}
+      {% if each.deprecated %}<small class="label label-warning label-xs" title="owl:deprecated">deprecated</small>{% endif %}
         {% if not each.children()  %}
           <small class="label label-info label-xs">leaf node</small>
         {% endif %}
@@ -108,7 +109,7 @@
               <ul class="entity-list">
               {% if each.ancestors() %}
                 {% for s in each.ancestors() %}
-                  <li><a href="{{s.slug}}.html">{{s.title}}</a></li>
+                  <li><a href="{{s.slug}}.html"{% if s.deprecated %} class="deprecated"{% endif %}>{{s.title}}</a></li>
                 {% endfor %}
               {% else %}
                 <li>owl:Thing</li>

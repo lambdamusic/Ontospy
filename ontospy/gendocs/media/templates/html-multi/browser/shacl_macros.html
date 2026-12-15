@@ -14,10 +14,11 @@
 {%- endmacro %}
 
 
-{# a Term: linked to its page if the graph defines it, else in italics #}
+{# a Term: linked to its page if the graph defines it, else in italics; struck through
+   if deprecated (backlog #61, styled in html-multi only) #}
 {% macro term(t, css="rdfclass") -%}
   {%- if t.entity -%}
-    <a title="{{t.node}}" href="{{ href(t.entity) }}" class="{{css}}">{{t.qname}}</a>
+    <a title="{{t.node}}" href="{{ href(t.entity) }}" class="{{css}}{% if t.entity.deprecated %} deprecated{% endif %}">{{t.qname}}</a>
   {%- else -%}
     <i title="{{t.node}}">{{t.qname}}</i>
   {%- endif -%}
@@ -49,7 +50,7 @@
 {% macro path(constraint) -%}
   {%- set prop = constraint.property_obj.onto_property -%}
   {%- if prop -%}
-    <a class="propcolor" title="{{prop.uri}}" href="{{ href(prop) }}">{{prop.qname}}</a>
+    <a class="propcolor{% if prop.deprecated %} deprecated{% endif %}" title="{{prop.uri}}" href="{{ href(prop) }}">{{prop.qname}}</a>
   {%- else -%}
     <code title="{{constraint.property_obj.path}}">{{constraint.property_obj.qname}}</code>
   {%- endif -%}

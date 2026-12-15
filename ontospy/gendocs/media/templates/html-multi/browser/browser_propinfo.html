@@ -38,6 +38,7 @@
             <h1>
 {#                Property: #}
                 {{each.title}}
+      {% if each.deprecated %}<small class="label label-warning label-xs" title="owl:deprecated">deprecated</small>{% endif %}
                 {% if not each.children()  %}
                     <small class="label label-info label-xs ">leaf node</small>
                   {% endif %}
@@ -125,7 +126,7 @@
                       <ul class="entity-list">
 
                     {% if each.ancestors() %}
-                            {% for s in each.ancestors() %}<li><a href="{{s.slug}}.html" title="{{s.uri}}">{{s.title}}</a></li>{% endfor %}
+                            {% for s in each.ancestors() %}<li><a href="{{s.slug}}.html"{% if s.deprecated %} class="deprecated"{% endif %} title="{{s.uri}}">{{s.title}}</a></li>{% endfor %}
                     {% else %}
                         <li>owl:Thing</li>
                     {% endif %}
@@ -149,7 +150,7 @@
                   <div class="panel-body">
                     <ul class="entity-list">
 
-                      {% for s in each.children() %}<li><a href="{{s.slug}}.html" title="{{s.uri}}">{{s.title}}</a></li>{% endfor %}
+                      {% for s in each.children() %}<li><a href="{{s.slug}}.html"{% if s.deprecated %} class="deprecated"{% endif %} title="{{s.uri}}">{{s.title}}</a></li>{% endfor %}
 
 
                     </ul>
@@ -181,7 +182,7 @@
                            {% elif s.is_Bnode  %}
                               <a>Blank node</a> (see implementation)
                            {% else  %}
-                              <a href="{{s.slug}}.html" title="{{s.uri}}">{{s.title|default(s)}}</a>
+                              <a href="{{s.slug}}.html"{% if s.deprecated %} class="deprecated"{% endif %} title="{{s.uri}}">{{s.title|default(s)}}</a>
                            {% endif %}
                            {% if not loop.last %}, {% endif %}
                          {% endfor %}
@@ -204,7 +205,7 @@
                              {% elif s.is_Bnode  %}
                                 <a>Blank node</a> (see implementation)
                             {% else  %}
-                               <a href="{{s.slug}}.html" title="{{s.uri}}">{{s.title|default(s)}}</a>
+                               <a href="{{s.slug}}.html"{% if s.deprecated %} class="deprecated"{% endif %} title="{{s.uri}}">{{s.title|default(s)}}</a>
                             {% endif %}
                             {% if not loop.last %}, {% endif %}
                           {% endfor %}

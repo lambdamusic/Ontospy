@@ -43,6 +43,7 @@
 
             <h1>
                 {{each.title}}
+      {% if each.deprecated %}<small class="label label-warning label-xs" title="owl:deprecated">deprecated</small>{% endif %}
 
             </h1>
             <hr>
@@ -112,7 +113,7 @@
               <ul class="entity-list">
 
             {% if each.instance_of() %}
-                    {% for s in each.instance_of() %}<li><a href="{{s.slug}}.html" title="{{s.uri}}">{{s.title}}</a></li>{% endfor %}
+                    {% for s in each.instance_of() %}<li><a href="{{s.slug}}.html"{% if s.deprecated %} class="deprecated"{% endif %} title="{{s.uri}}">{{s.title}}</a></li>{% endfor %}
             {% else %}
                 <li>owl:Thing</li>
             {% endif %}

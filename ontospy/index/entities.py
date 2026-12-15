@@ -80,9 +80,7 @@ def entity_row(kind, x, default_lang):
     label = str(x.bestLabel(default_lang) or "") or local_name or iri
     description = str(x.bestDescription() or "") or None
     defined_by = sorted(str(v) for v in x.getValuesForProperty(rdflib.RDFS.isDefinedBy))
-    # "true"^^xsd:boolean, or a plain "true" as some vocabularies write it
-    deprecated = any(str(v).lower() == "true" for v in x.getValuesForProperty(OWL.deprecated)
-                     if isinstance(v, rdflib.Literal))
+    deprecated = x.deprecated
     return {
         "iri": iri,
         "kind": kind,

@@ -246,8 +246,9 @@ def formatHTML_EntityTreeTable(treedict, element=0, _branch=()):
 						  </tr>""" % (truncchar_inverse(x.qname, 50))
         else:
             stringa += """<tr>
-							<td class="tc" colspan=4><a title=\"%s\" class=\"treelinks\" href=\"%s.html\">%s</a></td>
-						  </tr>""" % (x.uri, x.slug, truncchar_inverse(x.title, 50))
+							<td class="tc" colspan=4><a title=\"%s\" class=\"treelinks%s\" href=\"%s.html\">%s</a></td>
+						  </tr>""" % (x.uri, " deprecated" if getattr(x, "deprecated", False) else "",
+									  x.slug, truncchar_inverse(x.title, 50))
 
         if treedict.get(x, None) and x not in _branch:
             stringa += """ <tr>

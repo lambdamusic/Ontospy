@@ -15,6 +15,7 @@ Summary of changes.
     - Fix: the shapes tree page's breadcrumb said "Concepts"; on a concept page with no broader concept, the root of the small tree at the top linked to the properties tree, and on a shape page to the classes tree; now each links to its own kind's tree
     - An individual's page is `individual-<name>.html` (it was `entity-<name>.html`), like `class-`, `prop-`, `concept-` and `shape-` for the other kinds. Links to the old names stop working
     - For custom templates: the small tree at the top of the five entity pages is a macro, `family_tree` in `html-multi/browser/family_tree.html`, rather than five copies of the same markup; unused blocks (an old dropdown menu and search form in `navbar.html`, a toggle button in `base.html`) are gone
+- Multi-page html: entities marked `owl:deprecated true` are shown as such. Their page has a "deprecated" tag next to the title, and they are struck through and greyed out wherever they're listed: the trees, the sidebar, the A-Z page, the small tree at the top of a page, and the panels of other entities' pages (eg superclasses, a shape's targets, the Usage tables); before, nothing told them apart. They are still listed, so links to them keep working. In Brick 1.4.4, 204 classes and shapes are deprecated; in ODRL, 41 terms; in OWL-Time, 4 classes. Entities have a `deprecated` attribute (Python)
 
 ## Dec, 2026: v 2.8
 

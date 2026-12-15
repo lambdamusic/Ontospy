@@ -4,11 +4,11 @@
    classes as parents and no children. One macro for the five entity pages (backlog #60). #}
 
 {% macro entity_link(e) -%}
-<a href="{{e.slug}}.html" title="'{{e.bestLabel()}}'{% if e.bestDescription() %} - {{e.bestDescription()|truncatewords(20)}}{% endif %}">{{e.title}}</a>
+<a href="{{e.slug}}.html"{% if e.deprecated %} class="deprecated"{% endif %} title="'{{e.bestLabel()}}'{% if e.bestDescription() %} - {{e.bestDescription()|truncatewords(20)}}{% endif %}">{{e.title}}</a>
 {%- endmacro %}
 
 {% macro this_entity(each, children) -%}
-<li><a style="font-weight: bold;" title="'{{each.bestLabel()}}'{% if each.bestDescription() %} - {{each.bestDescription()|truncatewords(20)}}{% endif %}">{{each.title}}</a>
+<li><a style="font-weight: bold;"{% if each.deprecated %} class="deprecated"{% endif %} title="'{{each.bestLabel()}}'{% if each.bestDescription() %} - {{each.bestDescription()|truncatewords(20)}}{% endif %}">{{each.title}}</a>
   {% if children %}
     <ul>
       {% for c in children %}<li>{{ entity_link(c) }}</li>{% endfor %}

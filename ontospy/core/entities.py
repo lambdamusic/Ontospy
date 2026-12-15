@@ -169,6 +169,13 @@ class RdfEntity(object):
             aPropURIRef = rdflib.URIRef(aPropURIRef)
         return list(self.rdflib_graph.objects(None, aPropURIRef))
 
+    @property
+    def deprecated(self):
+        """True if the entity is marked `owl:deprecated true` (backlog #61): as
+        "true"^^xsd:boolean, or a plain "true" as some vocabularies write it"""
+        return any(isinstance(v, rdflib.Literal) and str(v).strip().lower() == "true"
+                   for v in self.getValuesForProperty(rdflib.OWL.deprecated))
+
     def seeAlso(self):
         """The rdfs:seeAlso values for this entity, sorted"""
         return sorted(self.getValuesForProperty(rdflib.RDFS.seeAlso))

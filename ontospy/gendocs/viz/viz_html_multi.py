@@ -41,7 +41,8 @@ def is_class_defined_as_shacl_node_shape(entity) -> bool:
 
 def sidebar_js(g):
     """The entities of the sidebar, as a script defining SIDEBAR: for each section a list
-    of [id, title, page (without .html), qname], the qname left out when it's the title"""
+    of [id, title, page (without .html), qname], the qname left out when it's the title;
+    and "deprecated", the ids of the entities marked owl:deprecated (backlog #61)"""
     def entries(entities):
         out = []
         for e in entities:
@@ -57,6 +58,9 @@ def sidebar_js(g):
         "shapes": entries(g.all_shapes),
         "individuals": entries(g.all_individuals),
     }
+    data["deprecated"] = [e.id for entities in (g.all_classes, g.all_properties, g.all_skos_concepts,
+                                                g.all_shapes, g.all_individuals)
+                          for e in entities if e.deprecated]
     # "</" escaped, in case the file is ever inlined in a <script>
     return ("var SIDEBAR = %s;\n" % json.dumps(data, ensure_ascii=False)).replace("</", "<\\/")
 
@@ -73,17 +77,25 @@ def usage_js(g):
 
     {"groups": {class id: [title, qname, page (without .html), [property ids]]},
      "props": {property id: [title, qname, page, rdf type, description,
-                             [[range page or None, title, qname], ...]]}}
+                             [[range page or None, title, qname], ...]]},
+     "deprecated": [pages of the deprecated entities among them]}
 
     Written once, rather than a table on every class page that repeated the properties
     of the top classes: on FOVT 377 KB of a 400 KB page (backlog #21). A page names its
     groups (usage_groups) and builds the table in the browser (custom/js/usage.js)."""
     groups, props = {}, {}
+    deprecated = set()  # pages of the deprecated classes, properties and ranges (backlog #61)
+
+    def note(x):
+        if getattr(x, "deprecated", False) and not getattr(x, "ext_model", False):
+            deprecated.add(x.slug)
+
     for c in g.all_classes:
         for group in c.domain_of_inferred:
             for k, v in group.items():
                 if v and k.id not in groups:
                     groups[k.id] = [k.title, k.qname, k.slug, [p.id for p in v]]
+                    note(k)
                     for p in v:
                         if p.id not in props:
                             ranges = p.ranges or p.ranges_inferred
@@ -91,7 +103,10 @@ def usage_js(g):
                                            p.bestDescription() or "",
                                            [[None if r.ext_model else r.slug, r.title, r.qname]
                                             for r in ranges]]
-    data = {"groups": groups, "props": props}
+                            note(p)
+                            for r in ranges:
+                                note(r)
+    data = {"groups": groups, "props": props, "deprecated": sorted(deprecated)}
     return ("var USAGE = %s;\n" % json.dumps(data, ensure_ascii=False)).replace("</", "<\\/")
 
 
