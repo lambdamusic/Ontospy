@@ -200,8 +200,8 @@
     z-index: 1040;
     overflow-y: auto;
     padding: 20px;
-    background: white;
-    border-left: 1px solid #ddd;
+    background: white;  /* the page's own, set below: dark themes have light text */
+    border-left: 1px solid rgba(128, 128, 128, 0.3);
     box-shadow: -4px 0 12px rgba(0, 0, 0, 0.12);
     transform: translateX(105%);
     visibility: hidden;
@@ -238,6 +238,10 @@
     // THE DRAWER: the basics of an entity, with links to its page and to related entities
     var drawer = document.getElementById("entity-drawer");
     var contents = document.getElementById("entity-drawer-contents");
+    var pageBackground = getComputedStyle(document.body).backgroundColor;
+    if (pageBackground && pageBackground != "transparent" && pageBackground != "rgba(0, 0, 0, 0)") {
+      drawer.style.background = pageBackground;
+    }
 
     function entityLink(kind, id, name) {
       if (id != null && info[kind][id]) {
