@@ -70,8 +70,7 @@ def test_overview_and_ontologies_pages(tmp_path):
 	build_visualization(load(), HTML_MULTI, path=out)
 
 	index = read(out, "index.html")
-	heading = re.sub(r"\s+", " ", re.search(r"<h3>Overview(.*?)</h3>", index, re.S).group(1))
-	assert heading.strip() == "<small>3 ontologies</small>"  # the triples are in their own box
+	assert "<h3>Overview</h3>" in index  # the numbers are in their own boxes
 	assert "Ontologies (3)" in index and 'href="ontologies.html#' in index
 	assert 'id="chart-pack-classes"' in index  # the charts of the former Statistics page
 	assert '<span class="label label-info"></span>' not in index  # no blank prefix badge
@@ -91,8 +90,33 @@ def test_overview_and_ontologies_pages(tmp_path):
 	summary = re.search(r'<table class="table table-condensed ontologies-summary">(.*?)</table>', onto, re.S).group(1)
 	assert re.findall(r'<a href="#[^"]+"[^>]*>([^<]*)</a>', summary) == ["Ships", "Ports", "All modules", "Defined elsewhere"]
 	assert '<a href="#defined-elsewhere"' in summary and 'id="defined-elsewhere"' in onto
-	assert "An entity belongs to the ontology its <code>rdfs:isDefinedBy</code> names" in onto
+	# the rule for which ontology an entity belongs to: with the entities in none of them
+	elsewhere_panel = onto[onto.index('id="defined-elsewhere"'):]
+	assert "Note: an entity belongs to the ontology its <code>rdfs:isDefinedBy</code> names" in elsewhere_panel
 	assert "of them define entities" not in onto
 
 	redirect = read(out, "statistics.html")
 	assert 'http-equiv="refresh" content="0; url=index.html"' in redirect
+
+
+SINGLE = """
+@prefix : <http://example.org/ships#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<http://example.org/ships> a owl:Ontology .
+:Ship a owl:Class ; rdfs:subClassOf <http://other.example.org/Vehicle> .
+"""
+
+
+def test_single_ontology_has_no_summaries(tmp_path):
+	"""one ontology: no Ontologies panel on the Overview, no Summary on the Ontologies page
+	(both would repeat its counts); its panel and the entities defined elsewhere stay"""
+	out = str(tmp_path)
+	build_visualization(Ontospy(data=SINGLE, rdf_format="turtle", verbose=False), HTML_MULTI, path=out)
+	index = read(out, "index.html")
+	assert "ontologies-summary" not in index and "Ontologies (1)" not in index
+	onto = read(out, "ontologies.html")
+	assert "ontologies-summary" not in onto and '<h3 class="panel-title">Summary</h3>' not in onto
+	assert 'class="panel panel-default ontology-panel" id="ontology-' in onto
+	assert 'id="defined-elsewhere"' in onto and "Note: an entity belongs" in onto

@@ -39,9 +39,7 @@
 
         <div class="page-header">
 
-            <h3>Overview
-              <small>{{ontologies|length}} ontolog{{ "y" if ontologies|length == 1 else "ies" }}</small>
-            </h3>
+            <h3>Overview</h3>
 
         </div>
 
@@ -90,15 +88,15 @@
 
 
       {# the ontologies, the ones defining the most entities first, linked to their panel
-         on the Ontologies page #}
-      {% if ontologies %}
+         on the Ontologies page; only for several ontologies (one would repeat the counts) #}
+      {% if ontologies|length > 1 %}
       <div class="row"><div class="col-md-12">
         <div class="panel panel-default">
           <div class="panel-heading">
             <h3 class="panel-title">Ontologies ({{ontologies|length}})</h3>
           </div>
           <div class="panel-body">
-            <p class="text-muted">The ontologies declared in this graph (<code>owl:Ontology</code>), with the entities each defines{% if ontologies|length > 1 %}, the largest first{% endif %}.</p>
+            <p class="text-muted">The ontologies declared in this graph (<code>owl:Ontology</code>), with the entities each defines, the largest first.</p>
             {{ summary_table((ontologies|sort(attribute="count", reverse=True))[:8]) }}
             <p><a href="ontologies.html">{% if ontologies|length > 8 %}All {{ontologies|length}} ontologies{% else %}Details{% endif %} &rarr;</a></p>
           </div>

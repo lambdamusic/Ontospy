@@ -40,13 +40,13 @@
 
     {% if not ontologies %}
       <p>This graph declares no ontology (<code>owl:Ontology</code>).</p>
-    {% else %}
+    {% elif ontologies|length > 1 %}
+    {# a summary only for several ontologies: for one it would repeat its panel #}
     <div class="panel panel-default">
       <div class="panel-heading">
         <h3 class="panel-title">Summary</h3>
       </div>
       <div class="panel-body">
-        <p class="text-muted">An entity belongs to the ontology its <code>rdfs:isDefinedBy</code> names, else to the one whose URI its own starts with.</p>
         {{ summary_table(defining + headers, page="", elsewhere=elsewhere) }}
       </div>
     </div>
@@ -73,7 +73,8 @@
         <h3 class="panel-title">Defined elsewhere</h3>
       </div>
       <div class="panel-body">
-        <p class="text-muted">Entities in none of these ontologies: referred to here, but defined elsewhere (eg a superclass from another ontology).</p>
+        <p class="text-muted">Entities referred to in this graph, but defined elsewhere (eg a superclass from another ontology).<br>
+          Note: an entity belongs to the ontology its <code>rdfs:isDefinedBy</code> names, else to the one whose URI its own starts with.</p>
         <p>{{ counts(elsewhere) }}</p>
         <details><summary>Entities</summary>{{ entity_lists(elsewhere) }}</details>
       </div>
