@@ -25,6 +25,21 @@ except:  # Mother of all exceptions
     raise
 
 
+def source_title(source):
+    """A title for docs built from one source with no ontology header: a local file's
+    name rather than its path (backlog #64); a URL, or a label such as "File: <name>"
+    for loaded data, as it is"""
+    source = str(source)
+    path = None
+    if source.startswith("file://"):
+        path = source[len("file://"):]
+    elif "://" not in source and (os.path.isabs(source) or os.path.exists(source)):
+        path = source
+    if path:
+        return os.path.basename(path.rstrip("/" + os.sep)) or source
+    return source
+
+
 class VizFactory(object):
     """
     Object encapsulating common methods for building visualizations
@@ -63,7 +78,9 @@ class VizFactory(object):
             if len(self.ontospy_graph.sources) > 1:
                 return f"RDF knowledge graph {len(self.ontospy_graph.sources)} sources"
             else:
-                return self.ontospy_graph.sources[0]
+                # its file name, not its path: the path, with the builder's user name
+                # and folders, would be on every page (backlog #64)
+                return source_title(self.ontospy_graph.sources[0])
         else:
             return "Untitled"
 
