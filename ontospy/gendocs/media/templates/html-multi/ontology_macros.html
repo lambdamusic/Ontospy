@@ -1,0 +1,75 @@
+{# The ontologies of the graph, for the Overview (index.html) and the Ontologies page
+   (ontologies.html), backlog #62. `o` is an OntologyInfo (viz_html_multi.py); `entities`
+   maps a kind (classes, properties, concepts, shapes) to a list of entities. #}
+
+{% set KINDS = [("classes", "class"), ("properties", "property"), ("concepts", "concept"), ("shapes", "shape")] %}
+
+
+{# "7 classes, 4 properties" #}
+{% macro counts(entities) -%}
+  {%- set parts = [] -%}
+  {%- for kind, singular in KINDS -%}
+    {%- set n = entities[kind]|length -%}
+    {%- if n -%}{%- set _ = parts.append(n ~ " " ~ (singular if n == 1 else kind)) -%}{%- endif -%}
+  {%- endfor -%}
+  {{ parts|join(", ") if parts else "no entities" }}
+{%- endmacro %}
+
+
+{# a table of ontologies: title (linked to its panel on the Ontologies page, `page` is ""
+   on that page itself) and what it defines #}
+{% macro summary_table(ontologies, page="ontologies.html", elsewhere=None) -%}
+<style>
+  .ontologies-summary tr.defined-elsewhere td { border-top: 2px solid #ddd; padding-top: 14px; }
+  /* space above the rule too: the row before it */
+  .ontologies-summary tr:has(+ tr.defined-elsewhere) td { padding-bottom: 14px; }
+</style>
+<table class="table table-condensed ontologies-summary">
+  {% for o in ontologies %}
+  <tr><td><a href="{{page}}#{{o.anchor}}">{{o.title}}</a></td><td class="text-muted">{{ counts(o.entities) }}</td></tr>
+  {% endfor %}
+  {# the entities in none of the ontologies: a row set apart, as it isn't an ontology (grey,
+     below a rule with some space around it; the panel it links to says what it means) #}
+  {% if elsewhere and (elsewhere.values()|map("length")|sum) %}
+  <tr class="defined-elsewhere"><td><a href="{{page}}#defined-elsewhere" class="text-muted">Defined elsewhere</a></td><td class="text-muted">{{ counts(elsewhere) }}</td></tr>
+  {% endif %}
+</table>
+{%- endmacro %}
+
+
+{# the entities, by kind, as lists of links #}
+{% macro entity_lists(entities) -%}
+<dl>
+  {%- for kind, singular in KINDS %}{% if entities[kind] %}
+  <dt>{{kind|capfirst}} ({{entities[kind]|length}})</dt>
+  <dd>{% for e in entities[kind]|sort(attribute="title") %}<a href="{{e.slug}}.html"{% if e.deprecated %} class="deprecated"{% endif %}>{{e.title}}</a>{% if not loop.last %}, {% endif %}{% endfor %}</dd>
+  {%- endif %}{% endfor %}
+</dl>
+{%- endmacro %}
+
+
+{# an ontology's panel on the Ontologies page: the entities and the metadata folded #}
+{% macro ontology_panel(o) -%}
+<div class="panel panel-default ontology-panel" id="{{o.anchor}}">
+  <div class="panel-heading">
+    <h3 class="panel-title">{{o.title}}</h3>
+  </div>
+  <div class="panel-body">
+    <p><code>{{o.uri}}</code>{% if o.version %} <span class="label label-default">version {{o.version}}</span>{% endif %}</p>
+    {% if o.description %}<p class="text-muted">{{o.description|truncatewords(60)}}</p>{% endif %}
+    <p><b>Defines:</b> {{ counts(o.entities) }}</p>
+    {% if o.count %}
+    <details><summary>Entities</summary>{{ entity_lists(o.entities) }}</details>
+    {% endif %}
+    {% set meta = o.metadata() %}
+    <details><summary class="text-muted">Metadata ({{meta|length}})</summary>
+      {% if meta %}
+        {% from "shared/ontology_metadata.html" import metadata_list %}
+        {{ metadata_list(meta) }}
+      {% else %}
+        <p><i>No metadata</i></p>
+      {% endif %}
+    </details>
+  </div>
+</div>
+{%- endmacro %}

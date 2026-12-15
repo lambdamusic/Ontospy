@@ -1,0 +1,104 @@
+{% extends "html-multi/base.html" %}
+{% from "html-multi/ontology_macros.html" import counts, entity_lists, ontology_panel, summary_table %}
+
+{# The Ontologies page (backlog #62): a panel per owl:Ontology of the graph, with the
+   entities it defines and its metadata; those defining no entities (eg metadata or "all"
+   modules) folded in one group; then the entities defined in none of them. #}
+
+
+{% block navbar %}
+    {% set thispage="ontologies" %}
+    {% include "html-multi/navbar.html" %}
+{% endblock navbar %}
+
+
+{% block sidebar %}
+    {% set thispage="ontologies" %}
+    {% include "html-multi/sidebar.html" %}
+{% endblock sidebar %}
+
+
+{% block bodycontent %}
+
+    {% set thispage="ontologies" %}
+    {% include "html-multi/breadcrumbs.html" %}
+
+    <div class="page-header">
+      <h3>Ontologies <small>{{ontologies|length}} in this graph</small></h3>
+    </div>
+
+    <style>
+      .ontology-panel details { margin-top: 8px; }
+      /* display: list-item brings back the disclosure triangle, which Bootstrap 3 hides */
+      .ontology-panel summary, .ontologies-group > summary { display: list-item; cursor: pointer; }
+      .ontologies-group > summary { margin: 30px 0 15px; font-size: 18px; }
+    </style>
+
+    {# the ones defining the most entities first, as on the Overview; then the headers #}
+    {% set defining = ontologies|selectattr("count")|sort(attribute="count", reverse=True)|list %}
+    {% set headers = ontologies|rejectattr("count")|list %}
+
+    {% if not ontologies %}
+      <p>This graph declares no ontology (<code>owl:Ontology</code>).</p>
+    {% else %}
+    <div class="panel panel-default">
+      <div class="panel-heading">
+        <h3 class="panel-title">Summary</h3>
+      </div>
+      <div class="panel-body">
+        <p class="text-muted">An entity belongs to the ontology its <code>rdfs:isDefinedBy</code> names, else to the one whose URI its own starts with.</p>
+        {{ summary_table(defining + headers, page="", elsewhere=elsewhere) }}
+      </div>
+    </div>
+    {% endif %}
+
+    {% for o in defining %}
+      {{ ontology_panel(o) }}
+    {% endfor %}
+
+    {% if headers %}
+      {% if defining %}
+      <details class="ontologies-group">
+        <summary>Headers without entities ({{headers|length}})</summary>
+        {% for o in headers %}{{ ontology_panel(o) }}{% endfor %}
+      </details>
+      {% else %}
+        {% for o in headers %}{{ ontology_panel(o) }}{% endfor %}
+      {% endif %}
+    {% endif %}
+
+    {% if ontologies and (elsewhere.values()|map("length")|sum) %}
+    <div class="panel panel-default ontology-panel" id="defined-elsewhere">
+      <div class="panel-heading">
+        <h3 class="panel-title">Defined elsewhere</h3>
+      </div>
+      <div class="panel-body">
+        <p class="text-muted">Entities in none of these ontologies: referred to here, but defined elsewhere (eg a superclass from another ontology).</p>
+        <p>{{ counts(elsewhere) }}</p>
+        <details><summary>Entities</summary>{{ entity_lists(elsewhere) }}</details>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="container margin50"></div>
+
+{% endblock bodycontent %}
+
+
+{% block extrajs %}
+<script type="text/javascript">
+  // a link to an ontology in the folded group of headers opens the group first
+  (function() {
+    function reveal() {
+      var target = location.hash && document.getElementById(location.hash.slice(1));
+      if (!target) return;
+      for (var el = target.parentNode; el; el = el.parentNode) {
+        if (el.tagName == "DETAILS") el.open = true;
+      }
+      target.scrollIntoView();
+    }
+    window.addEventListener("hashchange", reveal);
+    reveal();
+  })();
+</script>
+{% endblock extrajs %}

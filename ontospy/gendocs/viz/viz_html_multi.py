@@ -17,7 +17,8 @@ import json
 from ..utils import *
 from ..actions import *
 from ..viz_factory import VizFactory
-from ...core.utils import uri2niceString
+from ...core.utils import uri2niceString, slugify, firstStringInList
+from rdflib.namespace import DC, DCTERMS, OWL, RDFS
 
 
 
@@ -165,6 +166,70 @@ def entity_info(g, max_description=300):
         "concepts": {c.id: info(c) for c in g.all_skos_concepts},
     }
 
+ONTOLOGY_TITLE_PREDICATES = [DCTERMS.title, DC.title, RDFS.label]
+ONTOLOGY_DESCRIPTION_PREDICATES = [DCTERMS.abstract, DCTERMS.description, DC.description, RDFS.comment]
+
+
+def _best_value(o, predicates):
+    """The best literal of the first predicate that has one, in the graph's preferred
+    language (see `firstStringInList`); or "" """
+    for p in predicates:
+        values = [v for v in o.getValuesForProperty(p) if str(v).strip()]
+        if values:
+            return str(firstStringInList(values, o._pref_lang)).strip()
+    return ""
+
+
+class OntologyInfo(object):
+    """An ontology of the graph, for the Overview and Ontologies pages (backlog #62): its
+    title, version and description, and the entities it defines, by kind"""
+
+    def __init__(self, ontology):
+        self.ontology = ontology
+        self.uri = ontology.uri
+        self.title = _best_value(ontology, ONTOLOGY_TITLE_PREDICATES) or str(ontology.uri)
+        self.version = _best_value(ontology, [OWL.versionInfo]) or _best_value(ontology, [OWL.versionIRI])
+        self.description = _best_value(ontology, ONTOLOGY_DESCRIPTION_PREDICATES)
+        self.anchor = "ontology-" + slugify(str(ontology.uri))
+        self.entities = {kind: [] for kind, _ in ENTITY_KINDS}
+
+    def metadata(self):
+        return self.ontology.metadata()
+
+    @property
+    def count(self):
+        return sum(len(x) for x in self.entities.values())
+
+
+# the kinds of entities an ontology can define, in the order of the navbar
+ENTITY_KINDS = [("classes", "all_classes"), ("properties", "all_properties"),
+                ("concepts", "all_skos_concepts"), ("shapes", "all_shapes")]
+
+
+def ontologies_info(g):
+    """The ontologies of the graph, each with the entities it defines, for the Overview and
+    Ontologies pages (backlog #62): (the ontologies, sorted by URI; the entities defined in
+    none of them, by kind).
+
+    An entity is defined by the ontology its rdfs:isDefinedBy names, else by the ontology
+    whose URI is the longest prefix of its own (its namespace); else by none, eg a
+    superclass from another ontology that the graph only refers to."""
+    infos = [OntologyInfo(o) for o in sorted(g.all_ontologies, key=lambda o: str(o.uri))]
+    by_uri = {str(i.uri).rstrip("/#"): i for i in infos}
+    elsewhere = {kind: [] for kind, _ in ENTITY_KINDS}
+    for kind, attr in ENTITY_KINDS:
+        for e in getattr(g, attr):
+            owner = None
+            for d in sorted(e.getValuesForProperty(RDFS.isDefinedBy)):
+                owner = owner or by_uri.get(str(d).rstrip("/#"))
+            if owner is None:
+                prefixes = [u for u in by_uri if str(e.uri).startswith(u)]
+                if prefixes:
+                    owner = by_uri[max(prefixes, key=len)]
+            (owner.entities[kind] if owner else elsewhere[kind]).append(e)
+    return infos, elsewhere
+
+
 class KompleteViz(VizFactory):
     """
 
@@ -201,14 +266,14 @@ class KompleteViz(VizFactory):
         # USAGE - the properties of each class, for the Usage tables of the class pages
         self._save2File(usage_js(self.ontospy_graph).encode("utf-8"), "usage.js", self.output_path)
 
-        # INDEX - MAIN PAGE
-        contents = self._renderTemplate("html-multi/index.html", extraContext={"theme": self.theme, "index_page_flag" : True})
-        FILE_NAME = "index.html"
-        main_url = self._save2File(contents, FILE_NAME, self.output_path)
+        # the ontologies of the graph and the entities each defines, for the Overview and
+        # the Ontologies page (backlog #62)
+        ontologies, elsewhere = ontologies_info(self.ontospy_graph)
 
-        # DASHBOARD - with the hierarchy and the density of the classes, properties and
-        # concepts, drawn as in the D3 vizs (shared/js_d3_charts.html)
-        extra_context = {"theme": self.theme}
+        # OVERVIEW (index.html) - the graph at a glance, its ontologies, the hierarchy and
+        # the density of the classes, properties and concepts, drawn as in the D3 vizs
+        # (shared/js_d3_charts.html), and the namespaces. It was the Statistics page.
+        extra_context = {"theme": self.theme, "ontologies": ontologies}
         charts = statistics_charts(self.ontospy_graph)
         if charts:
             # "</" escaped, since it goes in a <script>
@@ -219,9 +284,17 @@ class KompleteViz(VizFactory):
                 ensure_ascii=False).replace("</", "<\\/")
             extra_context["ENTITY_INFO"] = json.dumps(
                 entity_info(self.ontospy_graph), ensure_ascii=False).replace("</", "<\\/")
-        contents = self._renderTemplate("html-multi/statistics.html", extraContext=extra_context)
-        FILE_NAME = "statistics.html"
-        self._save2File(contents, FILE_NAME, self.output_path)
+        contents = self._renderTemplate("html-multi/index.html", extraContext=extra_context)
+        main_url = self._save2File(contents, "index.html", self.output_path)
+
+        # ONTOLOGIES - a panel per ontology, with the entities it defines
+        contents = self._renderTemplate("html-multi/ontologies.html", extraContext={
+            "theme": self.theme, "ontologies": ontologies, "elsewhere": elsewhere})
+        self._save2File(contents, "ontologies.html", self.output_path)
+
+        # STATISTICS - now a redirect to the Overview, so that old links keep working
+        contents = self._renderTemplate("html-multi/statistics.html", extraContext={"theme": self.theme})
+        self._save2File(contents, "statistics.html", self.output_path)
 
         browser_output_path = self.output_path
 
