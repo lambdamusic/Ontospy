@@ -1,17 +1,21 @@
 ---
 title: Changelog
-nav_order: 7
 ---
 
 # Changelog
 
 Summary of changes.
 
-## Unreleased
+## Dec, 2026: v 2.8
 
 - New command, `ontospy index`: builds an index of an ontology, one self-contained SQLite file (`<id>.ontospy-sqlite`) with its entities, hierarchy edges, labels, annotations, Turtle snippets and a full-text search table, for apps that browse ontologies without parsing RDF (the first is an iOS app). Several files can be merged into one index (e.g. the modules of FIBO FND). `ontospy index --dump` prints an index as JSON Lines. The format is specified in [`docs/index-spec.md`](../index-spec.md), version 0.1
 - An entity's best label (`bestLabel()`, used for titles everywhere: the html docs, the visualizations, the shell) is chosen in a fixed order: a label in the preferred language (`--preflang`, English by default), else an untagged one, else one in any language, with `rdfs:label` before `skos:prefLabel` at each step. Before, any `rdfs:label` beat an English `skos:prefLabel`, and with several labels and none in the preferred language, which one was shown could change from one run to the next (it depended on Python's hash seed). Descriptions are chosen the same way and joined in a fixed order. Docs change only for entities with labels in several languages
 - Fix: an entity with two labels in the preferred language showed the last one rdflib returned, which also varied between runs; now the first in alphabetical order
+- `ontospy utils -d` (finding ontologies online) works again. LOV's API had moved, so its list failed to load; a vocabulary picked from it is now loaded from LOV's own copy of its latest version, so it loads even when its original address no longer answers (as with VoID). Keywords are matched regardless of case. prefix.cc is no longer offered: its https certificate expired a year ago, and most of its entries are namespaces that can't be loaded as ontologies
+- `ontospy utils -d` can also search the [OBO Foundry](https://obofoundry.org)'s life-science ontologies (its active ones, about 190). Before loading an ontology it shows the file's size, and for one over 30 MB it estimates the time and memory needed and asks first: some OBO ontologies are very large (NCBITaxon is 2 GB, and Ontospy needs roughly 40 MB of memory per MB of file). Where there's a slim edition (NCBITaxon's taxslim) it's suggested
+- `ontospy lib --bootstrap`: Dublin Core Terms, SKOS and VoID are read from addresses that work today (Dublin Core's site, SKOS's current namespace, LOV's copy of VoID)
+- Fix: in the multi-page html, the page of a class with no triples of its own (one only referred to, eg a superclass defined in another ontology) showed the Turtle of another entity in its Implementation panel: whichever page was built before it. It now says that the entity is referred to but defined elsewhere. In FIBO BE, 53 class pages were affected
+- Fix: saving an ontology to the library from `utils -d` failed if the library hadn't been used before; on first use the library's `config.ini` was written in the current folder rather than in `~/.ontospy`; and an ontology saved from an `https` address got a file name starting with `https:`
 
 ## Oct, 2026: v 2.7
 

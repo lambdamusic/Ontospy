@@ -108,7 +108,9 @@ class VizFactory(object):
         :return: the rendered template as a string
         """
         t = self.jinja2env.get_template(template_name)
-        context = self.basic_context_data
+        # a copy: updating basic_context_data itself would carry one page's values over
+        # to the next, eg the previous entity's code on a page with none (backlog #59)
+        context = dict(self.basic_context_data)
         if extraContext and type(extraContext) == dict:
             context.update(extraContext)
         contents = safe_str(t.render(context))

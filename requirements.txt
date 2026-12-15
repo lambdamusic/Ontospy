@@ -16,3 +16,4 @@ pygments>=2.15 # for gendocs
 # twine
 # pytest
 # coverage
+# zensical==0.1.6  # docs site: tools/run-docs-preview.sh; keep in step with .github/workflows/docs.yml

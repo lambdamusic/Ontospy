@@ -1,6 +1,5 @@
 ---
 title: Generating documentation
-nav_order: 5
 ---
 
 # Generating documentation

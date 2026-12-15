@@ -12,7 +12,7 @@ Tests in the gitignored `local/` folder are marked as `remote` too.
 
 import pytest
 
-REMOTE_TEST_MODULES = ["test_load_remote", "test_sparql"]
+REMOTE_TEST_MODULES = ["test_load_remote", "test_sparql", "test_discover_remote"]
 
 
 def pytest_collection_modifyitems(items):

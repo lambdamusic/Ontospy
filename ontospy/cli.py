@@ -595,7 +595,7 @@ def index(ctx,
           include_base_schemas=False,
           lang="en",
           dump_file=None):
-    """INDEX: build an ontospy index (a SQLite file for ontospy-ios) and print its path.
+    """INDEX: build a SQLite index of an ontology and print its path.
     """
     from .index import build_index, dump_jsonl, IndexFormatError
 
@@ -651,7 +651,7 @@ def index(ctx,
     '--discover',
     '-d',
     is_flag=True,
-    help='DISCOVER: find ontologies in online repositories like LOV or Prefix.cc'
+    help='DISCOVER: find ontologies in online directories (LOV, OBO Foundry) and import them'
 )
 @click.option(
     '--verbose', '-v', is_flag=True, help='VERBOSE: print out debug messages.')

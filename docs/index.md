@@ -1,6 +1,5 @@
 ---
 title: Home
-nav_order: 1
 ---
 
 ![Ontospy](static/logo_sm.jpg)
@@ -32,7 +31,7 @@ Many other options are available, in particular Ontospy allows to load/save onto
 
 [![OntospyVideo](static/ontospyvideo_sm.jpg)](https://youtu.be/MkKrtVHi_Ks)
 
-Ontospy can also [generate documentation](gendocs.html) for an ontology, as HTML pages, Markdown files or interactive charts. Have a look at the [examples](https://lambdamusic.github.io/ontospy-examples/): 32 well-known ontologies, from FOAF and SKOS to PROV-O, GeoSPARQL and FIBO.
+Ontospy can also [generate documentation](gendocs.md) for an ontology, as HTML pages, Markdown files or interactive charts. Have a look at the [examples](https://lambdamusic.github.io/ontospy-examples/): 32 well-known ontologies, from FOAF and SKOS to PROV-O, GeoSPARQL and FIBO.
 
 ## Is Ontospy for me?
 
@@ -47,11 +46,11 @@ Here are some reasons why you should use it:
 
 ## Where to go next
 
--   [Installation](installation.html)
--   [Quick start](quick-start.html): load an ontology in Python and explore it
--   [Command line](command-line.html): the `ontospy` command and its subcommands
--   [Generating documentation](gendocs.html), and how to customise it
+-   [Installation](installation.md)
+-   [Quick start](quick-start.md): load an ontology in Python and explore it
+-   [Command line](command-line.md): the `ontospy` command and its subcommands
+-   [Generating documentation](gendocs.md), and how to customise it
 -   The [getting started notebook](https://github.com/lambdamusic/ontospy/blob/master/examples/getting-started.ipynb), for a longer walkthrough
--   What's new: the [changelog](pages/changelog.html)
+-   What's new: the [changelog](pages/changelog.md)
 
 Issues or questions? Head over to the [issues](https://github.com/lambdamusic/Ontospy/issues) page.

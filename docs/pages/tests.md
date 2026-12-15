@@ -1,6 +1,5 @@
 ---
 title: Running the tests
-nav_order: 8
 ---
 
 # Running the tests

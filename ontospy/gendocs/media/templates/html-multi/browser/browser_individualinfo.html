@@ -174,7 +174,7 @@
 
                 {% else %}
                      <div class="implementation">
-                        <code style="background-color: white;">{{each.rdf_source()|linebreaks}}</code>
+                        {% set source = each.rdf_source() %}{% if source %}<code style="background-color: white;">{{source|linebreaks}}</code>{% else %}<p class="text-muted">No triples about this entity in the source: it is referred to here, but defined elsewhere.</p>{% endif %}
                     </div>
                 {% endif %}
             </div>

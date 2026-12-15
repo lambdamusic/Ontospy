@@ -1,0 +1,55 @@
+# Builds the docs site (docs/ + zensical.toml) with Zensical and publishes it to GitHub Pages.
+# Every push and PR to master builds it, so a broken build shows up before merging;
+# only a push to master (or a manual run) deploys. Backlog #57.
+# Needs Settings > Pages > Source: "GitHub Actions".
+
+name: Docs
+
+on:
+  push:
+    branches: [ master ]
+    paths: [ "docs/**", "zensical.toml", ".github/workflows/docs.yml" ]
+  pull_request:
+    branches: [ master ]
+    paths: [ "docs/**", "zensical.toml", ".github/workflows/docs.yml" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time; a newer push doesn't cancel one already deploying
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      # Pinned: Zensical is young; bump it here and locally together
+      - run: pip install zensical==0.1.6
+      - run: zensical build --clean
+      - uses: actions/configure-pages@v6
+        if: github.event_name != 'pull_request'
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request'
+        with:
+          path: site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deployment

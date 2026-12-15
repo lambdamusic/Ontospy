@@ -77,9 +77,11 @@ def get_home_location():
         else:
             return _location + "/"
     except:
-        # FIRST TIME, create it
+        # FIRST TIME, create it, in ~/.ontospy (not in the current folder)
         config.add_section('models')
         config.set('models', 'dir', ONTOSPY_LIBRARY_DEFAULT)
+        if os.path.isdir(ONTOSPY_LOCAL):
+            config_filename = ONTOSPY_LOCAL + '/config.ini'
         with open(config_filename, 'w') as f:
             # note: this does not remove previously saved settings
             config.write(f)

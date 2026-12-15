@@ -48,6 +48,9 @@ venv
 
 # private files, never committed
 /private/
+README_PRIVATE.md
+# Claude Code's local, personal instructions (CLAUDE.md is the public one)
+CLAUDE.local.md
 # The maintainer's backlog: kept locally, out of the public repo. On their machine this
 # is a symlink into Dropbox (the central backlog folder), hence no trailing slash.
 /backlog
@@ -58,3 +61,6 @@ ontospy/tests/local/
 # setuptools' sdist staging folder, eg ontospy-2.2/ (it can survive builds inside Dropbox)
 /ontospy-*/
 ontospy-*/
+
+# Zensical build output (backlog #57)
+site/

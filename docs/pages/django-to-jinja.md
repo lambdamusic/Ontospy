@@ -1,6 +1,5 @@
 ---
 title: Django to Jinja migration
-parent: Upgrading to 2.0
 ---
 
 # Django to Jinja migration
@@ -11,7 +10,6 @@ This is to make Ontospy footprint more lightweight, as well as to simplify futur
 
 This page contains information of Django specific template filters, or constructs, that are not directly usable with Jinja and how they have been updated. 
 
-{% raw %}
 
 ## NOW
 
@@ -164,4 +162,3 @@ To
 comment
 %}
 ```
-{% endraw %}
