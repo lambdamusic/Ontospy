@@ -105,7 +105,7 @@ def test_landing_and_ontologies_pages(tmp_path):
 	assert '<a href="#defined-elsewhere"' in summary and 'id="defined-elsewhere"' in onto
 	# the rule for which ontology an entity belongs to: with the entities in none of them
 	elsewhere_panel = onto[onto.index('id="defined-elsewhere"'):]
-	assert "Note: an entity belongs to the ontology its <code>rdfs:isDefinedBy</code> names" in elsewhere_panel
+	assert 'title="An entity belongs to the ontology its rdfs:isDefinedBy names' in elsewhere_panel
 
 	stats = read(out, "statistics.html")
 	assert "<h3>Statistics</h3>" in stats and 'id="chart-bubble-classes"' in stats
@@ -131,7 +131,7 @@ def test_single_ontology_on_the_landing_page(tmp_path):
 	assert 'class="panel panel-default ontology-panel" id="ontology-' in index
 	assert '<h3 class="panel-title">Ontology Metadata</h3>' in index and "<dt>URI</dt>" in index
 	assert re.findall(r'<h5 class="meta-group">(\w+)</h5>', index) == ["Metadata", "Defines"]  # no groups: one heading, then Defines
-	assert 'id="defined-elsewhere"' in index and "Note: an entity belongs" in index
+	assert 'id="defined-elsewhere"' in index and 'title="An entity belongs' in index
 	# two rows of two columns: the metadata and the namespaces, the entities defined
 	# elsewhere and the metrics; then the hierarchy
 	rows = index.split('<div class="row home-grid">')[1:]
@@ -186,7 +186,8 @@ def test_imports_versions_metadata_and_source(tmp_path):
 	assert re.findall(r'<h5 class="meta-group">(\w+)</h5>', ships_panel) == ["Versions", "Credits", "Imports", "Other", "Defines"]
 	assert re.findall(r'<h5 class="meta-group">(\w+)</h5>', onto[onto.index('id="%s"' % ports.anchor):]) == ["Versions", "Other", "Defines"]
 	assert '<h3 class="panel-title">Ships</h3>' in onto  # headed by its title
-	assert '<a href="#%s" title="http://example.org/ports">Ports</a>' % ports.anchor in onto
+	# an import: its URI, linked to its panel when in the graph
+	assert '<a href="#%s" title="Ports">http://example.org/ports</a>' % ports.anchor in onto
 	assert '<a href="http://elsewhere.example.org/units" target="_blank">' in onto
 	assert "label-default\">version" not in onto  # no version badge: the versions are folded
 	# the source, hidden, shown by a button in the panel's heading

@@ -51,8 +51,8 @@
 
 {# an ontology's panel, "Ontology Metadata" on the home page for one ontology, headed by
    its title on the Ontologies page: its URI, then its metadata, all visible, under
-   sub-headings: its versions, credits, imports (linked to their panel when in the graph,
-   by URI or by version IRI), the rest, and what it defines; a button in the heading
+   sub-headings: its versions, credits, imports (versions and imports always as their URI;
+   linked to their panel when in the graph, by URI or by version IRI), the rest, and what it defines; a button in the heading
    shows its RDF source (backlog #62, #67) #}
 {% macro ontology_panel(o, heading=None) -%}
 <div class="panel panel-default ontology-panel" id="{{o.anchor}}">
@@ -72,7 +72,7 @@
     <dl>
     {% for prop, v, named in o.versions %}
       {% if loop.changed(prop) %}<dt>{{prop}}</dt>{% endif %}
-      <dd>{% if named %}<a href="#{{named.anchor}}" title="{{v}}">{{named.title}}</a>{% elif v is url %}<a href="{{v}}" target="_blank">{{v}}</a>{% else %}{{v}}{% endif %}</dd>
+      <dd>{% if named %}<a href="#{{named.anchor}}" title="{{named.title}}">{{v}}</a>{% elif v is url %}<a href="{{v}}" target="_blank">{{v}}</a>{% else %}{{v}}{% endif %}</dd>
     {% endfor %}
     </dl>
     {% endif %}
@@ -85,7 +85,7 @@
 
     {% if o.imports %}
     <h5 class="meta-group">Imports</h5>
-    {% macro import_link(uri, imported) %}<li>{% if imported %}<a href="#{{imported.anchor}}" title="{{uri}}">{{imported.title}}</a>{% else %}<a href="{{uri}}" target="_blank">{{uri}}</a>{% endif %}</li>{% endmacro %}
+    {% macro import_link(uri, imported) %}<li>{% if imported %}<a href="#{{imported.anchor}}" title="{{imported.title}}">{{uri}}</a>{% else %}<a href="{{uri}}" target="_blank">{{uri}}</a>{% endif %}</li>{% endmacro %}
     <dl>
       <dt>owl:imports</dt>
       <dd>
@@ -169,8 +169,9 @@
         <h3 class="panel-title">Defined elsewhere</h3>
       </div>
       <div class="panel-body">
-        <p class="text-muted">Entities referred to in this graph, but defined elsewhere (eg a superclass from another ontology).<br>
-          Note: an entity belongs to the ontology its <code>rdfs:isDefinedBy</code> names, else to the one whose URI its own starts with.</p>
+        {# the rule deciding which ontology an entity belongs to, on hover #}
+        <p class="text-muted">Entities this graph refers to but doesn't define, eg a superclass from another ontology.
+          <span class="info-tip" title="An entity belongs to the ontology its rdfs:isDefinedBy names, else to the one whose URI its own starts with.">&#9432;</span></p>
         <p>{{ counts(elsewhere) }}</p>
         <details><summary>Entities ({{elsewhere.values()|map("length")|sum}})</summary>{{ entity_lists(elsewhere) }}</details>
       </div>
@@ -201,6 +202,7 @@
         .ontology-panel .panel-body > dl > dd dl > dd { line-height: 22px; margin-top: 0; margin-bottom: 4px; }
         .ontology-panel .panel-body > dl > dd dl > dd p { margin: 0; }
       }
+      .info-tip { cursor: help; }
       .ontology-panel .meta-group { text-transform: uppercase; font-size: 11px; letter-spacing: 0.05em; opacity: 0.6;
         margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 1px solid rgba(128, 128, 128, 0.25); }
       /* display: list-item brings back the disclosure triangle, which Bootstrap 3 hides */
