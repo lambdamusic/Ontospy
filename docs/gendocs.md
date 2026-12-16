@@ -80,8 +80,9 @@ The visualizations, as listed by `--showtypes`; `--type` takes the number or the
 | 4 | `d3-dendogram` | D3 dendrogram: collapsible trees of classes, properties and concepts |
 | 5 | `d3-bubble-chart` | D3 bubble chart: shows where an ontology has most subclasses |
 | 6 | `d3-pack-hierarchy` | D3 pack hierarchy: the hierarchy as nested circles, click to zoom |
+| 12 | `network-3d` | Experimental. The classes and their instances as one 3D network (three.js), with subclass, type and instance-to-instance edges, and a property's domain to its range. Layouts: classes above and instances below, a plane per level of the class tree, a sphere, force-directed. Click a node to select it, again for its details; Focus (or F) shows only it and what is around it. The data is in `network-data.js`, next to the page; above 250,000 instances, a sample is shown |
 
-Four interactive visualizations were removed in 2.6 (bar hierarchy, partition table, rotating cluster and the Sigma.js force-directed graph, `--type` 7 to 10). Their numbers aren't reused for now, so asking for one fails with a message rather than building something else: new visualizations are numbered from 11.
+Four interactive visualizations were removed in 2.6 (bar hierarchy, partition table, rotating cluster and the Sigma.js force-directed graph, `--type` 7 to 10). Their numbers aren't reused for now, so asking for one fails with a message rather than building something else: new visualizations are numbered from 11 (11 is kept for a 2D version of the network, not released).
 
 By default, files already in the output folder are kept and overwritten when needed; Ontospy warns about files it didn't write, eg left over from an earlier build. Use `--emptyfolder` to clear the folder first.
 

@@ -34,8 +34,8 @@ VISUALIZATIONS_LIST = {
                        },
                        {
                            "ID": "network-3d",
-                           "Title": "Network 3D (classes and instances)",
-                           "Description": "Prototype, backlog #28",
+                           "Title": "Network 3D (classes and instances), experimental",
+                           "Description": "Experimental: the classes and their instances as a 3D network",
                            "Number": 12,
                        }]
 }
