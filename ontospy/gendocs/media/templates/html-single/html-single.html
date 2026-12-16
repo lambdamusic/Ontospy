@@ -822,7 +822,7 @@
 
 				<p class="section-desc"><b>URI</b>
 					<br>
-					<a href="{{each.uri}}" class="code-link" target="_blank" rel="noopener"><code>{{each.uri}}</code></a>
+					{% if each.is_Bnode %}<i>A blank node: this shape has no URI.</i>{% else %}<a href="{{each.uri}}" class="code-link" target="_blank" rel="noopener"><code>{{each.uri}}</code></a>{% endif %}
 				</p>
 
 				{% if each.bestDescription() %}

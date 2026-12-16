@@ -25,6 +25,7 @@ The result is attached to the entities:
                                     (with sh:property), a list of Terms
 '''
 
+import hashlib
 from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
 import rdflib
@@ -33,7 +34,7 @@ from rdflib.collection import Collection
 from rdflib.term import Node
 
 from .entities import OntoClass, OntoProperty, OntoShape, Ontology, RdfEntity
-from .utils import uri2niceString
+from .utils import slugify, uri2niceString
 
 
 class _EntityIndex(object):
@@ -172,6 +173,86 @@ def _rdf_list(graph: Graph, head: Node) -> List[Node]:
         return list(Collection(graph, head))
     except Exception:
         return []
+
+
+_NAME_SEP = " › "
+_MAX_SLUG = 120
+
+
+def name_blank_shapes(shapes: List[OntoShape], graph: Graph, namespaces=None) -> None:
+    '''
+    Gives the shapes that are blank nodes a name that is the same on every build
+    (backlog #46): rdflib gives blank nodes new ids on every parse, and the id named
+    the shape's page and was its title.
+
+    A blank node is named after what points at it, then its path, or else the
+    predicate that points at it: `brick:Some_Shape › brick:hasUnit`, `ex:A › sh:node`,
+    and through RDF lists and other blank nodes, `ex:A › sh:or › ex:p`. A shape
+    nothing points at is named by a digest of its triples, which ignores blank-node
+    ids. Shapes with the same name get " (2)", " (3)"..., in the order of their
+    digests. Sets the shape's qname, locale (its label when it has none) and slug.
+    '''
+    blank = [s for s in shapes if isinstance(s.uri, BNode)]
+    if not blank:
+        return
+    memo: Dict[Node, Optional[str]] = {}
+
+    def name(node: Node, seen: Set[Node]) -> Optional[str]:
+        if isinstance(node, URIRef):
+            return uri2niceString(node, namespaces)
+        if not isinstance(node, BNode) or node in seen:
+            return None
+        if node in memo:
+            return memo[node]
+        seen = seen | {node}
+        out = None
+        for s, p in sorted(graph.subject_predicates(node), key=lambda sp: (str(sp[1]), isinstance(sp[0], BNode), str(sp[0]))):
+            base = name(s, seen)
+            if base is None:
+                continue
+            path = graph.value(node, SH.path)
+            if path is not None:
+                step = path_to_string(path, graph, namespaces)
+            elif p in (RDF.first, RDF.rest):  # a list node takes the name of the list
+                step = None
+            else:
+                step = uri2niceString(p, namespaces)
+            out = base + _NAME_SEP + step if step else base
+            break
+        memo[node] = out
+        return out
+
+    def digest(shape: OntoShape) -> str:
+        from rdflib.compare import to_isomorphic
+        # the shape's triples, and those of the blank nodes below it
+        g, todo, seen = Graph(), [shape.uri], set()
+        while todo:
+            node = todo.pop()
+            if node in seen:
+                continue
+            seen.add(node)
+            for p, o in graph.predicate_objects(node):
+                g.add((node, p, o))
+                if isinstance(o, BNode):
+                    todo.append(o)
+        return hashlib.sha1(str(to_isomorphic(g).graph_digest()).encode()).hexdigest()
+
+    named: Dict[str, List[Tuple[str, OntoShape]]] = {}
+    for shape in blank:
+        d = digest(shape)
+        n = name(shape.uri, set()) or "_:anon-" + d[:8]
+        named.setdefault(n, []).append((d, shape))
+
+    for n, group in named.items():
+        group.sort(key=lambda x: x[0])
+        for i, (d, shape) in enumerate(group):
+            qname = n if i == 0 else "%s (%d)" % (n, i + 1)
+            slug = slugify("shape-" + qname.lstrip("_:").replace(_NAME_SEP, "-"))
+            if len(slug) > _MAX_SLUG:
+                slug = slug[:_MAX_SLUG - 9].rstrip("-") + "-" + d[:8]
+            shape.qname = shape.locale = qname
+            shape.slug = slug
+            shape.is_Bnode = True
 
 
 class Constraint(object):
@@ -328,13 +409,12 @@ class _Reader(object):
                     constraint.sh_in.append(term)
         for o in g.objects(node, SH.languageIn):
             constraint.sh_languageIn.update(str(x) for x in _rdf_list(g, o))
+        # sorted, since blank nodes come in a different order on every parse (backlog #46)
         for name in ["or", "and", "xone"]:
-            for o in g.objects(node, SH[name]):
-                alternatives = [self.summary(x) for x in _rdf_list(g, o)]
+            for alternatives in sorted([self.summary(x) for x in _rdf_list(g, o)] for o in g.objects(node, SH[name])):
                 if alternatives and alternatives not in getattr(constraint, "sh_" + name):
                     getattr(constraint, "sh_" + name).append(alternatives)
-        for o in g.objects(node, SH["not"]):
-            text = self.summary(o)
+        for text in sorted(self.summary(o) for o in g.objects(node, SH["not"])):
             if text not in constraint.sh_not:
                 constraint.sh_not.append(text)
 

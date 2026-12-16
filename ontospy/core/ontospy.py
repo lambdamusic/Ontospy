@@ -17,7 +17,7 @@ from .utils import *
 from .rdf_loader import RDFLoader
 from .entities import *
 from .sparql_helper import SparqlHelper
-from .shacl_helper import build_shacl_constraints
+from .shacl_helper import build_shacl_constraints, name_blank_shapes
 
 # a PREFIX declaration in a sparql query, eg `PREFIX owl: <http://www.w3.org/2002/07/owl#>`
 PREFIX_DECLARATION = re.compile(r"PREFIX\s+([\w.-]*)\s*:\s*<([^>]*)>", re.IGNORECASE)
@@ -753,8 +753,15 @@ class Ontospy(object):
 
 
 
+		# a stable name for the shapes that are blank nodes (backlog #46)
+		name_blank_shapes(self.all_shapes, self.rdflib_graph, self.namespaces)
+
 		# sort alphabetically
 		self.all_shapes = sorted(self.all_shapes, key=lambda x: x.qname)
+		# ids were given in the order of the query results, random with blank nodes:
+		# the same ids, given again in this order (they name entities in the docs' data)
+		for x, i in zip(self.all_shapes, sorted(x.id for x in self.all_shapes)):
+			x.id = i
 
 		# compute top layer
 		exit = []
