@@ -501,24 +501,31 @@ def test_html_multi_multimodel(pizza, tmp_path):
 
 
 def test_html_multi_statistics_charts(pizza, tmp_path):
-	"""the Overview (index.html; the statistics page until backlog #62) draws the hierarchy
-	and the density of classes and properties as in the D3 vizs, with the basics of each
-	entity for a drawer; d3 is copied with the static files"""
+	"""the landing page draws the hierarchy, the Statistics page the density, of classes
+	and properties, as in the D3 vizs, with the basics of each entity for a drawer (backlog
+	#62); d3 is copied with the static files"""
 	import json, re
 	build_visualization(pizza, [n for n, v in VIZ_TYPES if v == "html-complex"][0], path=str(tmp_path))
 	page = (tmp_path / "index.html").read_text(encoding="utf-8")
-	assert "libs/d3-v7/d3.v7.min.js" in page
+	stats = (tmp_path / "statistics.html").read_text(encoding="utf-8")
+	assert "libs/d3-v7/d3.v7.min.js" in page and "libs/d3-v7/d3.v7.min.js" in stats
 	assert (tmp_path / "static" / "libs" / "d3-v7" / "d3.v7.min.js").exists()
-	assert 'id="chart-pack-classes"' in page and 'id="chart-bubble-properties"' in page
+	assert 'id="chart-pack-classes"' in page and 'id="chart-bubble-' not in page
+	assert 'id="chart-bubble-properties"' in stats and 'id="chart-pack-' not in stats
 	assert 'id="chart-pack-concepts"' not in page  # pizza has no SKOS concepts
+	# each page has the data of its own chart only
+	data = json.loads(re.search(r"var data = (\{\".*\});\n", page).group(1))
+	assert set(data["classes"]) == {"pack", "pack_nodes"}
+	assert set(json.loads(re.search(r"var data = (\{\".*\});\n", stats).group(1))["classes"]) == {"bubble"}
 	info = json.loads(re.search(r"var info = (.*);\n", page).group(1))
 	veneziana = [c for c in pizza.all_classes if c.qname == "pizza.owl:Veneziana"][0]
 	title, qname, slug, description, parents, children = info["classes"][str(veneziana.id)]
 	assert (title, qname, slug) == (veneziana.title, veneziana.qname, veneziana.slug)
 	assert sorted(parents) == sorted(p.id for p in veneziana.parents())
 	assert "toplayerChart" not in page
-	# the number of triples, without a chart
-	assert "{:,}".format(pizza.triplesCount()) in page and "triplesStats" not in page
+	# the number of triples, without a chart, and the entity types, on the Statistics page
+	assert "{:,}".format(pizza.triplesCount()) in stats and "triplesStats" not in stats
+	assert 'id="entitiesBarChart"' in stats
 	# pizza's default namespace has an empty prefix, shown as ":" (backlog #62)
 	assert '<span class="label label-info">:</span>' in page
 	assert '<span class="label label-info"></span>' not in page

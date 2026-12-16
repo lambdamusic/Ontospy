@@ -216,10 +216,8 @@ def _best_value(o, predicates):
 
 # OWL's own properties of an ontology, about its versions (backlog #67): a section of
 # its panel apart from the Metadata, as are the imports
-VERSION_PREDICATES = [(OWL.versionInfo, "Version"), (OWL.versionIRI, "Version IRI"),
-                      (OWL.priorVersion, "Prior version"),
-                      (OWL.backwardCompatibleWith, "Backward compatible with"),
-                      (OWL.incompatibleWith, "Incompatible with")]
+VERSION_PREDICATES = [OWL.versionInfo, OWL.versionIRI, OWL.priorVersion,
+                      OWL.backwardCompatibleWith, OWL.incompatibleWith]
 
 
 # who made an ontology (backlog #67): a section of its panel apart from the Metadata.
@@ -233,20 +231,19 @@ CREDIT_PREDICATES = [DCTERMS.creator, DC.creator, FOAF.maker,
 
 class OntologyInfo(object):
     """An ontology of the graph, for the Overview and Ontologies pages (backlog #62): its
-    title, version and description, the entities it defines, by kind, its imports,
+    title and description, the entities it defines, by kind, its imports,
     versions and credits, and the rest of its metadata (backlog #67)"""
 
     def __init__(self, ontology):
         self.ontology = ontology
         self.uri = ontology.uri
         self.title = _best_value(ontology, ONTOLOGY_TITLE_PREDICATES) or str(ontology.uri)
-        self.version = _best_value(ontology, [OWL.versionInfo])
         self.description = _best_value(ontology, ONTOLOGY_DESCRIPTION_PREDICATES)
         self.anchor = "ontology-" + slugify(str(ontology.uri))
         self.entities = {kind: [] for kind, _ in ENTITY_KINDS}
         # [(URI, the OntologyInfo if in the graph, else None)], by ontologies_info()
         self.imports = []
-        # [(label, value, the OntologyInfo it names if in the graph, else None)], idem
+        # [(property qname, value, the OntologyInfo it names if in the graph, else None)], idem
         self.versions = []
         self.source = ""  # its RDF, highlighted, set by the viz
 
@@ -261,13 +258,8 @@ class OntologyInfo(object):
     def metadata(self):
         """its metadata, without the imports, versions and credits, which have their own
         sections"""
-        apart = self._qnames([p for p, _ in VERSION_PREDICATES] + [OWL.imports] + CREDIT_PREDICATES)
+        apart = self._qnames(VERSION_PREDICATES + [OWL.imports] + CREDIT_PREDICATES)
         return [(prop, values) for prop, values in self.ontology.metadata() if prop not in apart]
-
-    @property
-    def show_versions(self):
-        """a Versions section, when there's more than the version the tag shows"""
-        return any(label != "Version" for label, _, _ in self.versions)
 
     @property
     def count(self):
@@ -310,10 +302,10 @@ def ontologies_info(g):
         i.imports = [(u, by_import.get(str(u).rstrip("/#")))
                      for u in sorted(i.ontology.rdflib_graph.objects(i.uri, OWL.imports), key=str)]
         i.versions = []
-        for p, label in VERSION_PREDICATES:
+        for p in VERSION_PREDICATES:
             for v in sorted(i.ontology.rdflib_graph.objects(i.uri, p), key=str):
                 named = by_import.get(str(v).rstrip("/#")) if isinstance(v, URIRef) else None
-                i.versions.append((label, v, named if named is not i else None))
+                i.versions.append((i.ontology._build_qname(p), v, named if named is not i else None))
     return infos, elsewhere
 
 
@@ -359,31 +351,45 @@ class KompleteViz(VizFactory):
         for o in ontologies:
             o.source = self.highlight_code(o.ontology).get("pygments_code", "")
 
-        # OVERVIEW (index.html) - the graph at a glance, its ontologies, the hierarchy and
-        # the density of the classes, properties and concepts, drawn as in the D3 vizs
-        # (shared/js_d3_charts.html), and the namespaces. It was the Statistics page.
-        extra_context = {"theme": self.theme, "ontologies": ontologies}
+        # the ontologies' panels, and the charts' data (backlog #62)
+        ontology_context = {"ontologies": ontologies, "elsewhere": elsewhere,
+                            "pygments_code_css": HtmlFormatter().get_style_defs(".highlight")}
         charts = statistics_charts(self.ontospy_graph)
-        if charts:
-            # "</" escaped, since it goes in a <script>
-            extra_context["CHARTS"] = [(key, label) for key, label, _, _, _ in charts]
-            extra_context["CHARTS_DATA"] = json.dumps(
-                {key: {"bubble": bubble, "pack": pack, "pack_nodes": nodes}
-                 for key, _, bubble, pack, nodes in charts},
-                ensure_ascii=False).replace("</", "<\\/")
-            extra_context["ENTITY_INFO"] = json.dumps(
-                entity_info(self.ontospy_graph), ensure_ascii=False).replace("</", "<\\/")
-        contents = self._renderTemplate("html-multi/index.html", extraContext=extra_context)
+
+        def charts_context(chart):
+            """the data the hierarchy ("pack") or density ("bubble") chart needs; "</"
+            escaped, since it goes in a <script>"""
+            if not charts:
+                return {}
+            return {
+                "CHARTS": [(key, label) for key, label, _, _, _ in charts],
+                "CHARTS_DATA": json.dumps(
+                    {key: {"bubble": bubble} if chart == "bubble" else {"pack": pack, "pack_nodes": nodes}
+                     for key, _, bubble, pack, nodes in charts},
+                    ensure_ascii=False).replace("</", "<\\/"),
+                "ENTITY_INFO": json.dumps(
+                    entity_info(self.ontospy_graph), ensure_ascii=False).replace("</", "<\\/"),
+            }
+
+        # LANDING PAGE (index.html) - the ontologies (one: its panel; several: a summary),
+        # the entity hierarchy, the namespaces
+        contents = self._renderTemplate("html-multi/index.html", extraContext=dict(
+            ontology_context, theme=self.theme, **charts_context("pack")))
         main_url = self._save2File(contents, "index.html", self.output_path)
 
-        # ONTOLOGIES - a panel per ontology, with the entities it defines
-        contents = self._renderTemplate("html-multi/ontologies.html", extraContext={
-            "theme": self.theme, "ontologies": ontologies, "elsewhere": elsewhere,
-            "pygments_code_css": HtmlFormatter().get_style_defs(".highlight")})
+        # ONTOLOGIES - a panel per ontology, for several; for one, its panel is on the
+        # landing page, and this page redirects there so that links keep working
+        if len(ontologies) > 1:
+            contents = self._renderTemplate("html-multi/ontologies.html", extraContext=dict(
+                ontology_context, theme=self.theme))
+        else:
+            contents = self._renderTemplate("html-multi/redirect.html", extraContext={
+                "target": "index.html", "target_name": "the home page"})
         self._save2File(contents, "ontologies.html", self.output_path)
 
-        # STATISTICS - now a redirect to the Overview, so that old links keep working
-        contents = self._renderTemplate("html-multi/statistics.html", extraContext={"theme": self.theme})
+        # STATISTICS - the triples, the entities by type, the entity density
+        contents = self._renderTemplate("html-multi/statistics.html", extraContext=dict(
+            theme=self.theme, **charts_context("bubble")))
         self._save2File(contents, "statistics.html", self.output_path)
 
         browser_output_path = self.output_path

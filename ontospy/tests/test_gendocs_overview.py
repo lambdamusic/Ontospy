@@ -1,9 +1,11 @@
 # !/usr/bin/env python
 #  -*- coding: UTF-8 -*-
 """
-The Overview and the Ontologies page of the multi-page html (backlog #62): index.html is
-the graph at a glance (it was the Statistics page), ontologies.html has a panel per
-ontology with the entities it defines, and statistics.html redirects to the Overview.
+The landing page and the Ontologies page of the multi-page html (backlog #62, #67): the
+landing page (index.html) shows the graph's ontologies (one: its panel; several: a summary
+linking to the Ontologies page), the entity hierarchy and the namespaces; ontologies.html,
+for several ontologies, has a panel per ontology; statistics.html has the triples, the
+entity types and the density chart.
 
 $ pytest ontospy/tests/test_gendocs_overview.py
 """
@@ -56,8 +58,7 @@ def test_ontologies_info():
 	by_title = {i.title: i for i in infos}
 	assert sorted(by_title) == ["All modules", "Ports", "Ships"]
 	ships, ports, allmodules = by_title["Ships"], by_title["Ports"], by_title["All modules"]
-	assert ships.version == "1.2"
-	assert not ships.show_versions  # only owl:versionInfo, which the tag shows (backlog #67)
+	assert [(prop, str(v)) for prop, v, _ in ships.versions] == [("owl:versionInfo", "1.2")]
 	# by namespace, and by rdfs:isDefinedBy, which wins over the namespace (Harbour is in ships#)
 	assert names(ships.entities["classes"]) == ["Ship", "Tanker"]
 	assert names(ships.entities["properties"]) == ["dockedAt"]
@@ -66,20 +67,27 @@ def test_ontologies_info():
 	assert names(elsewhere["classes"]) == ["Vehicle"]
 
 
-def test_overview_and_ontologies_pages(tmp_path):
+def test_landing_and_ontologies_pages(tmp_path):
+	"""several ontologies: a summary on the landing page, the panels on the Ontologies page"""
 	out = str(tmp_path)
 	build_visualization(load(), HTML_MULTI, path=out)
 
 	index = read(out, "index.html")
-	assert "<h3>Overview</h3>" in index  # the numbers are in their own boxes
-	assert "Ontologies (3)" in index and 'href="ontologies.html#' in index
-	assert 'id="chart-pack-classes"' in index  # the charts of the former Statistics page
+	assert "<h3>Home</h3>" in index
+	assert '<h3 class="panel-title">Ontologies (3)</h3>' in index
+	summary = re.search(r'<table class="table table-condensed ontologies-summary">(.*?)</table>', index, re.S).group(1)
+	assert re.findall(r'<a href="ontologies.html#[^"]+"[^>]*>([^<]*)</a>', summary) == [
+		"Ships", "Ports", "All modules", "Defined elsewhere"]
+	assert 'class="panel panel-default ontology-panel"' not in index  # the panels: on the Ontologies page
+	# the ontologies; the namespaces and the metrics side by side; the hierarchy
+	assert index.index("Ontologies (3)") < index.index("Namespaces (") < index.index(">Metrics<") < index.index('id="chart-pack-classes"')
 	assert '<span class="label label-info"></span>' not in index  # no blank prefix badge
 
-	# the navbar: an Ontologies tab, no Statistics tab
-	assert '<a href="ontologies.html">Ontologies</a>' in index
-	ship_page = [f for f in os.listdir(out) if f.startswith("class-") and f.endswith("ship.html")][0]
-	assert 'href="statistics.html"' not in read(out, ship_page)
+	# the navbar: an Ontologies tab, Statistics at the end
+	ship_page = read(out, [f for f in os.listdir(out) if f.startswith("class-") and f.endswith("ship.html")][0])
+	assert '<a href="ontologies.html">Ontologies</a>' in ship_page
+	assert '<a href="statistics.html">Statistics</a>' in ship_page
+	assert ship_page.index("entities-az.html") < ship_page.index('<a href="statistics.html">')
 
 	onto = read(out, "ontologies.html")
 	panels = re.findall(r'<div class="panel panel-default ontology-panel"[^>]*>\s*<div class="panel-heading">\s*(?:<button[^>]*>[^<]*</button>\s*)?<h3 class="panel-title">([^<]*)</h3>', onto)
@@ -94,10 +102,9 @@ def test_overview_and_ontologies_pages(tmp_path):
 	# the rule for which ontology an entity belongs to: with the entities in none of them
 	elsewhere_panel = onto[onto.index('id="defined-elsewhere"'):]
 	assert "Note: an entity belongs to the ontology its <code>rdfs:isDefinedBy</code> names" in elsewhere_panel
-	assert "of them define entities" not in onto
 
-	redirect = read(out, "statistics.html")
-	assert 'http-equiv="refresh" content="0; url=index.html"' in redirect
+	stats = read(out, "statistics.html")
+	assert "<h3>Statistics</h3>" in stats and 'id="chart-bubble-classes"' in stats
 
 
 SINGLE = """
@@ -110,17 +117,20 @@ SINGLE = """
 """
 
 
-def test_single_ontology_has_no_summaries(tmp_path):
-	"""one ontology: no Ontologies panel on the Overview, no Summary on the Ontologies page
-	(both would repeat its counts); its panel and the entities defined elsewhere stay"""
+def test_single_ontology_on_the_landing_page(tmp_path):
+	"""one ontology: its panel and the entities defined elsewhere on the landing page, no
+	summary; no Ontologies tab, and ontologies.html redirects to the landing page"""
 	out = str(tmp_path)
 	build_visualization(Ontospy(data=SINGLE, rdf_format="turtle", verbose=False), HTML_MULTI, path=out)
 	index = read(out, "index.html")
-	assert "ontologies-summary" not in index and "Ontologies (1)" not in index
-	onto = read(out, "ontologies.html")
-	assert "ontologies-summary" not in onto and '<h3 class="panel-title">Summary</h3>' not in onto
-	assert 'class="panel panel-default ontology-panel" id="ontology-' in onto
-	assert 'id="defined-elsewhere"' in onto and "Note: an entity belongs" in onto
+	assert "ontologies-summary" not in index and '<h3 class="panel-title">Summary</h3>' not in index
+	assert 'class="panel panel-default ontology-panel" id="ontology-' in index
+	assert '<h3 class="panel-title">Ontology Metadata</h3>' in index and "<dt>URI</dt>" in index
+	assert re.findall(r'<h5 class="meta-group">(\w+)</h5>', index) == ["Metadata", "Defines"]  # no groups: one heading, then Defines
+	assert 'id="defined-elsewhere"' in index and "Note: an entity belongs" in index
+	assert index.index('id="ontology-') < index.index('id="chart-pack-classes"')
+	assert 'href="ontologies.html"' not in index  # no tab
+	assert 'http-equiv="refresh" content="0; url=index.html"' in read(out, "ontologies.html")
 
 
 IMPORTS = """
@@ -150,10 +160,8 @@ def test_imports_versions_metadata_and_source(tmp_path):
 	assert [(str(u), i.title if i else None) for u, i in ships.imports] == [
 		("http://elsewhere.example.org/units", None), ("http://example.org/ports", "Ports"),
 		("http://example.org/ports/3.0", "Ports")]
-	assert ships.version == ""  # the tag is owl:versionInfo only, not the version IRI
-	assert [(label, str(v), n.title if n else None) for label, v, n in ships.versions] == [
-		("Version IRI", "http://example.org/ships/2.0", None)]  # its own: not linked
-	assert ships.show_versions and ports.show_versions  # Ports has a version IRI too
+	assert [(prop, str(v), n.title if n else None) for prop, v, n in ships.versions] == [
+		("owl:versionIRI", "http://example.org/ships/2.0", None)]  # its own: not linked
 	assert [(p, [str(v) for v in vs]) for p, vs in ships.credits()] == [
 		("dcterms:creator", ["Ada", "Alan"]), ("dcterms:publisher", ["http://example.org/press"])]
 	folded = [prop for prop, _ in ships.metadata()]  # without the imports, versions, credits
@@ -163,11 +171,14 @@ def test_imports_versions_metadata_and_source(tmp_path):
 	out = str(tmp_path)
 	build_visualization(g, HTML_MULTI, path=out)
 	onto = read(out, "ontologies.html")
-	assert "<summary>Imports (3)</summary>" in onto
+	# the metadata, visible, under sub-headings
+	ships_panel = onto[onto.index('id="%s"' % ships.anchor):onto.index('id="%s"' % ports.anchor)]
+	assert re.findall(r'<h5 class="meta-group">(\w+)</h5>', ships_panel) == ["Versions", "Credits", "Imports", "Other", "Defines"]
+	assert re.findall(r'<h5 class="meta-group">(\w+)</h5>', onto[onto.index('id="%s"' % ports.anchor):]) == ["Versions", "Other", "Defines"]
+	assert '<h3 class="panel-title">Ships</h3>' in onto  # headed by its title
 	assert '<a href="#%s" title="http://example.org/ports">Ports</a>' % ports.anchor in onto
 	assert '<a href="http://elsewhere.example.org/units" target="_blank">' in onto
-	assert onto.count("<summary>Versions (1)</summary>") == 2
-	assert onto.count("<summary>Credits (3)</summary>") == 1  # Ships only
+	assert "label-default\">version" not in onto  # no version badge: the versions are folded
 	# the source, hidden, shown by a button in the panel's heading
 	assert onto.count('class="btn btn-default btn-xs pull-right source-toggle"') == 2
 	assert '<div class="ontology-source" hidden><div class="highlight">' in onto

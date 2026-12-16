@@ -1,0 +1,14 @@
+{# A page that sends old links to another, eg ontologies.html to the landing page when
+   the graph has one ontology (backlog #62). Context: target, its name. #}
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="refresh" content="0; url={{target}}">
+    <link rel="canonical" href="{{target}}">
+    <title>Ontospy > {{docs_title}}</title>
+  </head>
+  <body>
+    <p>This page is now <a href="{{target}}">{{target_name}}</a>.</p>
+  </body>
+</html>

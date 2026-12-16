@@ -1,14 +1,165 @@
-{# statistics.html: its content became the Overview (index.html) in backlog #62; this
-   page sends old links there. It may get statistics of its own later (backlog #65). #}
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta http-equiv="refresh" content="0; url=index.html">
-    <link rel="canonical" href="index.html">
-    <title>Ontospy > {{docs_title}}</title>
-  </head>
-  <body>
-    <p>The statistics are now on the <a href="index.html">Overview</a> page.</p>
-  </body>
-</html>
+{% extends "html-multi/base.html" %}
+{% from "html-multi/ontology_macros.html" import ontologies_list, panel_styles, panel_script, summary_table %}
+
+{# The Statistics page: the number of triples, the entities by type, and the entity
+   density chart (backlog #62; it was the home page in 2.8, and the Overview briefly). #}
+
+
+{% block navbar %}
+    {% set thispage="statistics" %}
+    {% include "html-multi/navbar.html" %}
+{% endblock navbar %}
+
+
+{% block sidebar %}
+    {% set thispage="statistics" %}
+    {% include "html-multi/sidebar.html" %}
+{% endblock sidebar %}
+
+
+{% block bodycontent %}
+
+    {% set thispage="statistics" %}
+    {% include "html-multi/breadcrumbs.html" %}
+
+    <div class="page-header">
+      <h3>Statistics</h3>
+    </div>
+
+      {# the number of triples, then the entities by type; the two panels have the same height #}
+      <style>
+        .stats-top { display: flex; flex-wrap: wrap; }
+        .stats-top > [class*="col-"] { display: flex; }
+        .stats-top .panel { flex: 1; display: flex; flex-direction: column; }
+        .stats-top .panel-body { flex: 1; }
+        .stats-top .triples-total { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+        .stats-top .triples-total .number { font-size: 48px; font-weight: 300; line-height: 1.1; }
+        @media (max-width: 991px) { .stats-top > [class*="col-"] { width: 100%; } }
+      </style>
+
+      <div class="row stats-top">
+
+        <div class="col-md-4">
+          <div class="panel panel-default">
+            <div class="panel-heading">
+              <h3 class="panel-title">Triples</h3>
+            </div>
+            <div class="panel-body">
+              <div class="triples-total">
+                <span class="number">{{ "{:,}".format(ontospy_graph.triplesCount()) }}</span>
+                <span class="text-muted">triples in the graph</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-8">
+          <div class="panel panel-default">
+            <div class="panel-heading">
+              <h3 class="panel-title">Entity Types</h3>
+            </div>
+            <div class="panel-body">
+              <canvas id="entitiesBarChart" height="110"></canvas>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    {% set chart_panels = ["bubble"] %}
+    {% include "html-multi/entity_charts.html" %}
+
+    <div class="container margin50"></div>
+
+{% endblock bodycontent %}
+
+
+{% block extrajs %}
+{% set charts_part = "script" %}
+{% include "html-multi/entity_charts.html" %}
+
+<script type="text/javascript">
+
+    // utility to assign colors dynamically at js level
+
+    function getColor(i) {
+        var colors = [["#F7464A", "#FF5A5E"],    // color , highlightColor
+                       ["#46BFBD", "#5AD3D1"],
+                       ["#FDB45C", "#FFC870"],
+                       ["#6588A8", "#CCD3FF"],
+                       ["#6960EC", "#736AFF"],
+                       ["#FFA62F", "#FBB917"],
+                       ["#7D0552", "#7E354D"],
+                       ["#FDB45C", "#FFC870"],
+                        ];
+        return colors[i]
+    }
+
+
+
+// FIRST CHART : types of entities
+
+
+	var ctx = document.getElementById("entitiesBarChart").getContext("2d");
+
+    var data = {
+    // labels: ["January", "February", "March", "April", "May", "June", "July"],
+    labels: [
+             {% for each in stats %}
+                {% if each.0 != "Triples" and each.0 != "Ontologies" and each.0 != "Data Sources"  %}"{{each.0}}"
+                    {% if not loop.last %} , {% endif %}
+                {% endif %}
+            {% endfor %}
+    ],
+    datasets: [
+        {
+            label: "Entities Count",
+            backgroundColor: [
+                'rgba(255, 99, 132, 0.2)',
+                'rgba(54, 162, 235, 0.2)',
+                'rgba(255, 206, 86, 0.2)',
+                'rgba(75, 192, 192, 0.2)',
+                'rgba(153, 102, 255, 0.2)',
+                'rgba(255, 159, 64, 0.2)',
+                'rgba(108, 240, 92, 0.2)',
+                'rgba(186, 186, 186, 0.2)'
+            ],
+            borderColor: [
+                'rgba(255,99,132,1)',
+                'rgba(54, 162, 235, 1)',
+                'rgba(255, 206, 86, 1)',
+                'rgba(75, 192, 192, 1)',
+                'rgba(153, 102, 255, 1)',
+                'rgba(255, 159, 64, 1)',
+                'rgba(33, 178, 15, 1)',
+                'rgba(74, 69, 69, 1)'
+            ],
+            borderWidth: 1,
+          // data: [65, 59, 80, 81, 56, 55, 40],
+            data: [
+             {% for each in stats %}
+                {% if each.0 != "Triples" and each.0 != "Ontologies" and each.0 != "Data Sources" %}{{each.1}}
+                    {% if not loop.last %} , {% endif %}
+                {% endif %}
+            {% endfor %}
+                 ],
+            }
+        ]
+        };
+
+    var myBarChart = new Chart(ctx, {
+    type: 'bar',
+    data: data,
+    options: {
+        legend: {
+            display: false,
+        }
+        }
+    });
+
+
+
+
+</script>
+
+{% endblock extrajs %}

@@ -1,9 +1,11 @@
 {% extends "html-multi/base.html" %}
-{% from "html-multi/ontology_macros.html" import counts, entity_lists, ontology_panel, summary_table %}
+{% from "html-multi/ontology_macros.html" import ontologies_list, panel_styles, panel_script %}
 
-{# The Ontologies page (backlog #62): a panel per owl:Ontology of the graph, with the
-   entities it defines and its metadata; those defining no entities (eg metadata or "all"
-   modules) folded in one group; then the entities defined in none of them. #}
+{# The Ontologies page, for a graph with several ontologies (backlog #62): a summary, a
+   panel per owl:Ontology, headed by its title, with the entities it defines and its
+   metadata (versions, credits, imports, the rest); those defining no entities (eg metadata or "all" modules) folded in one group;
+   then the entities defined in none of them. With one ontology, its panel is on the
+   landing page (index.html) and this page redirects there. #}
 
 
 {% block navbar %}
@@ -27,62 +29,8 @@
       <h3>Ontologies <small>{{ontologies|length}} in this graph</small></h3>
     </div>
 
-    <style>
-      .ontology-panel details { margin-top: 8px; }
-      .ontology-panel .highlight pre { max-height: 500px; overflow: auto; margin-bottom: 15px; }
-      .ontology-panel .source-toggle { margin-top: -2px; }
-      .ontology-versions dt { font-weight: normal; opacity: 0.65; }
-      /* display: list-item brings back the disclosure triangle, which Bootstrap 3 hides */
-      .ontology-panel summary, .ontologies-group > summary { display: list-item; cursor: pointer; }
-      .ontologies-group > summary { margin: 30px 0 15px; font-size: 18px; }
-    </style>
-
-    {# the ones defining the most entities first, as on the Overview; then the headers #}
-    {% set defining = ontologies|selectattr("count")|sort(attribute="count", reverse=True)|list %}
-    {% set headers = ontologies|rejectattr("count")|list %}
-
-    {% if not ontologies %}
-      <p>This graph declares no ontology (<code>owl:Ontology</code>).</p>
-    {% elif ontologies|length > 1 %}
-    {# a summary only for several ontologies: for one it would repeat its panel #}
-    <div class="panel panel-default">
-      <div class="panel-heading">
-        <h3 class="panel-title">Summary</h3>
-      </div>
-      <div class="panel-body">
-        {{ summary_table(defining + headers, page="", elsewhere=elsewhere) }}
-      </div>
-    </div>
-    {% endif %}
-
-    {% for o in defining %}
-      {{ ontology_panel(o) }}
-    {% endfor %}
-
-    {% if headers %}
-      {% if defining %}
-      <details class="ontologies-group">
-        <summary>Headers without entities ({{headers|length}})</summary>
-        {% for o in headers %}{{ ontology_panel(o) }}{% endfor %}
-      </details>
-      {% else %}
-        {% for o in headers %}{{ ontology_panel(o) }}{% endfor %}
-      {% endif %}
-    {% endif %}
-
-    {% if ontologies and (elsewhere.values()|map("length")|sum) %}
-    <div class="panel panel-default ontology-panel" id="defined-elsewhere">
-      <div class="panel-heading">
-        <h3 class="panel-title">Defined elsewhere</h3>
-      </div>
-      <div class="panel-body">
-        <p class="text-muted">Entities referred to in this graph, but defined elsewhere (eg a superclass from another ontology).<br>
-          Note: an entity belongs to the ontology its <code>rdfs:isDefinedBy</code> names, else to the one whose URI its own starts with.</p>
-        <p>{{ counts(elsewhere) }}</p>
-        <details><summary>Entities ({{elsewhere.values()|map("length")|sum}})</summary>{{ entity_lists(elsewhere) }}</details>
-      </div>
-    </div>
-    {% endif %}
+    {{ panel_styles() }}
+    {{ ontologies_list(ontologies, elsewhere) }}
 
     <div class="container margin50"></div>
 
@@ -90,29 +38,5 @@
 
 
 {% block extrajs %}
-<script type="text/javascript">
-  // the button in an ontology's heading shows or hides its RDF source
-  document.querySelectorAll(".source-toggle").forEach(function(button) {
-    button.addEventListener("click", function() {
-      var source = this.closest(".ontology-panel").querySelector(".ontology-source");
-      source.hidden = !source.hidden;
-      this.classList.toggle("active", !source.hidden);
-      this.setAttribute("aria-expanded", String(!source.hidden));
-    });
-  });
-
-  // a link to an ontology in the folded group of headers opens the group first
-  (function() {
-    function reveal() {
-      var target = location.hash && document.getElementById(location.hash.slice(1));
-      if (!target) return;
-      for (var el = target.parentNode; el; el = el.parentNode) {
-        if (el.tagName == "DETAILS") el.open = true;
-      }
-      target.scrollIntoView();
-    }
-    window.addEventListener("hashchange", reveal);
-    reveal();
-  })();
-</script>
+{{ panel_script() }}
 {% endblock extrajs %}

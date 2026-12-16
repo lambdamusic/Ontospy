@@ -49,55 +49,184 @@
 {%- endmacro %}
 
 
-{# an ontology's panel on the Ontologies page: the entities and the metadata folded #}
-{% macro ontology_panel(o) -%}
+{# an ontology's panel, "Ontology Metadata" on the home page for one ontology, headed by
+   its title on the Ontologies page: its URI, then its metadata, all visible, under
+   sub-headings: its versions, credits, imports (linked to their panel when in the graph,
+   by URI or by version IRI), the rest, and what it defines; a button in the heading
+   shows its RDF source (backlog #62, #67) #}
+{% macro ontology_panel(o, heading=None) -%}
 <div class="panel panel-default ontology-panel" id="{{o.anchor}}">
   <div class="panel-heading">
     {% if o.source %}<button type="button" class="btn btn-default btn-xs pull-right source-toggle" aria-expanded="false">Turtle source</button>{% endif %}
-    <h3 class="panel-title">{{o.title}}</h3>
+    <h3 class="panel-title">{{heading or o.title}}</h3>
   </div>
   <div class="panel-body">
     {% if o.source %}<div class="ontology-source" hidden>{{o.source|safe}}</div>{% endif %}
-    <p><code>{{o.uri}}</code>{% if o.version %} <span class="label label-default">version {{o.version}}</span>{% endif %}</p>
-    {% if o.description %}<p class="text-muted">{{o.description|truncatewords(60)}}</p>{% endif %}
-    <p><b>Defines:</b> {{ counts(o.entities) }}</p>
-    {# folded: the entities, the imports and versions (linked to their panel when in the
-       graph, by URI or by version IRI), the credits, and the rest of the metadata; the RDF source is
-       shown by a button in the heading (backlog #67) #}
-    {% if o.count %}
-    <details><summary>Entities ({{o.count}})</summary>{{ entity_lists(o.entities) }}</details>
+    <dl>
+      <dt>URI</dt>
+      <dd><code>{{o.uri}}</code></dd>
+    </dl>
+
+    {% if o.versions %}
+    <h5 class="meta-group">Versions</h5>
+    <dl>
+    {% for prop, v, named in o.versions %}
+      {% if loop.changed(prop) %}<dt>{{prop}}</dt>{% endif %}
+      <dd>{% if named %}<a href="#{{named.anchor}}" title="{{v}}">{{named.title}}</a>{% elif v is url %}<a href="{{v}}" target="_blank">{{v}}</a>{% else %}{{v}}{% endif %}</dd>
+    {% endfor %}
+    </dl>
     {% endif %}
-    {% if o.imports %}
-    <details><summary>Imports ({{o.imports|length}})</summary>
-      <ul class="list-unstyled">
-      {% for uri, imported in o.imports %}
-        <li>{% if imported %}<a href="#{{imported.anchor}}" title="{{uri}}">{{imported.title}}</a>{% else %}<a href="{{uri}}" target="_blank">{{uri}}</a>{% endif %}</li>
-      {% endfor %}
-      </ul>
-    </details>
-    {% endif %}
-    {% if o.show_versions %}
-    <details><summary>Versions ({{o.versions|length}})</summary>
-      <dl class="ontology-versions">
-      {% for label, v, named in o.versions %}
-        <dt>{{label}}</dt>
-        <dd>{% if named %}<a href="#{{named.anchor}}" title="{{v}}">{{named.title}}</a>{% elif v is url %}<a href="{{v}}" target="_blank">{{v}}</a>{% else %}{{v}}{% endif %}</dd>
-      {% endfor %}
-      </dl>
-    </details>
-    {% endif %}
+
     {% set credits = o.credits() %}
     {% if credits %}
-    <details><summary>Credits ({{credits|map(attribute=1)|map("length")|sum}})</summary>{{ metadata_list(credits) }}</details>
+    <h5 class="meta-group">Credits</h5>
+    {{ metadata_list(credits) }}
     {% endif %}
+
+    {% if o.imports %}
+    <h5 class="meta-group">Imports</h5>
+    {% macro import_link(uri, imported) %}<li>{% if imported %}<a href="#{{imported.anchor}}" title="{{uri}}">{{imported.title}}</a>{% else %}<a href="{{uri}}" target="_blank">{{uri}}</a>{% endif %}</li>{% endmacro %}
+    <dl>
+      <dt>owl:imports</dt>
+      <dd>
+        <ul class="list-unstyled" style="margin-bottom: 0;">
+          {% for uri, imported in o.imports[:10] %}{{ import_link(uri, imported) }}{% endfor %}
+        </ul>
+        {% if o.imports|length > 10 %}
+        <details><summary>{{o.imports|length - 10}} more</summary>
+          <ul class="list-unstyled">
+            {% for uri, imported in o.imports[10:] %}{{ import_link(uri, imported) }}{% endfor %}
+          </ul>
+        </details>
+        {% endif %}
+      </dd>
+    </dl>
+    {% endif %}
+
     {% set meta = o.metadata() %}
-    <details><summary>Metadata ({{meta|length}})</summary>
-      {% if meta %}
-        {{ metadata_list(meta) }}
-      {% else %}
-        <p><i>No metadata</i></p>
-      {% endif %}
-    </details>
+    <h5 class="meta-group">{% if o.versions or credits or o.imports %}Other{% else %}Metadata{% endif %}</h5>
+    {% if meta %}
+      {{ metadata_list(meta) }}
+    {% else %}
+      <p><i>No metadata</i></p>
+    {% endif %}
+
+    <h5 class="meta-group">Defines</h5>
+    <p>{{ counts(o.entities) }}</p>
+    {% if o.count %}<details><summary>The entities</summary>{{ entity_lists(o.entities) }}</details>{% endif %}
   </div>
 </div>
+{%- endmacro %}
+
+
+{# all the ontologies of the graph: a summary table when there are several, a panel per
+   ontology (the largest first; those defining no entities folded in one group), then the
+   entities defined in none of them. On the landing page for one ontology, on the
+   Ontologies page for several (backlog #62) #}
+{% macro ontologies_list(ontologies, elsewhere, heading=None) -%}
+    {# the ones defining the most entities first; then the headers #}
+    {% set defining = ontologies|selectattr("count")|sort(attribute="count", reverse=True)|list %}
+    {% set headers = ontologies|rejectattr("count")|list %}
+
+    {% if not ontologies %}
+      <p style="margin-bottom: 20px;">This graph declares no ontology (<code>owl:Ontology</code>).</p>
+    {% elif ontologies|length > 1 %}
+    {# a summary only for several ontologies: for one it would repeat its panel #}
+    <div class="panel panel-default">
+      <div class="panel-heading">
+        <h3 class="panel-title">Summary</h3>
+      </div>
+      <div class="panel-body">
+        {{ summary_table(defining + headers, page="", elsewhere=elsewhere) }}
+      </div>
+    </div>
+    {% endif %}
+
+    {% for o in defining %}
+      {{ ontology_panel(o, heading) }}
+    {% endfor %}
+
+    {% if headers %}
+      {% if defining %}
+      <details class="ontologies-group">
+        <summary>Headers without entities ({{headers|length}})</summary>
+        {% for o in headers %}{{ ontology_panel(o, heading) }}{% endfor %}
+      </details>
+      {% else %}
+        {% for o in headers %}{{ ontology_panel(o, heading) }}{% endfor %}
+      {% endif %}
+    {% endif %}
+
+    {% if ontologies and (elsewhere.values()|map("length")|sum) %}
+    <div class="panel panel-default ontology-panel" id="defined-elsewhere">
+      <div class="panel-heading">
+        <h3 class="panel-title">Defined elsewhere</h3>
+      </div>
+      <div class="panel-body">
+        <p class="text-muted">Entities referred to in this graph, but defined elsewhere (eg a superclass from another ontology).<br>
+          Note: an entity belongs to the ontology its <code>rdfs:isDefinedBy</code> names, else to the one whose URI its own starts with.</p>
+        <p>{{ counts(elsewhere) }}</p>
+        <details><summary>Entities ({{elsewhere.values()|map("length")|sum}})</summary>{{ entity_lists(elsewhere) }}</details>
+      </div>
+    </div>
+    {% endif %}
+{%- endmacro %}
+
+
+{# the styles and scripts of the ontology panels, for the pages that show them #}
+{% macro panel_styles() -%}
+    <style>
+      .ontology-panel details { margin-top: 8px; }
+      .ontology-panel .highlight pre { max-height: 500px; overflow: auto; margin-bottom: 15px; }
+      .ontology-panel .source-toggle { margin-top: -2px; }
+      /* the metadata as rows, label left and value right (not the nested lists, eg a
+         creator's details, which stay under their value) */
+      @media (min-width: 768px) {
+        .ontology-panel .panel-body > dl > dt { float: left; clear: left; width: 230px; overflow-wrap: anywhere; }
+        .ontology-panel .panel-body > dl > dd { margin-left: 245px; margin-bottom: 6px; overflow-wrap: anywhere; }
+        .ontology-panel .panel-body > dl::after { content: ""; display: table; clear: both; }
+        /* nested lists too, with a narrower label column */
+        .ontology-panel .panel-body > dl > dd dl > dt { float: left; clear: left; width: 140px; font-weight: normal; opacity: 0.75; overflow-wrap: anywhere; }
+        .ontology-panel .panel-body > dl > dd dl > dd { margin-left: 150px; overflow-wrap: anywhere; }
+        /* its own block context, so that its labels' clear doesn't clear the outer label */
+        .ontology-panel .panel-body > dl > dd dl { display: flow-root; }
+        /* label and value rows of the same height, so they stay level */
+        .ontology-panel .panel-body > dl > dd dl > dt,
+        .ontology-panel .panel-body > dl > dd dl > dd { line-height: 22px; margin-top: 0; margin-bottom: 4px; }
+        .ontology-panel .panel-body > dl > dd dl > dd p { margin: 0; }
+      }
+      .ontology-panel .meta-group { text-transform: uppercase; font-size: 11px; letter-spacing: 0.05em; opacity: 0.6;
+        margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 1px solid rgba(128, 128, 128, 0.25); }
+      /* display: list-item brings back the disclosure triangle, which Bootstrap 3 hides */
+      .ontology-panel summary, .ontologies-group > summary { display: list-item; cursor: pointer; }
+      .ontologies-group > summary { margin: 30px 0 15px; font-size: 18px; }
+    </style>
+{%- endmacro %}
+
+{% macro panel_script() -%}
+<script type="text/javascript">
+  // the button in an ontology's heading shows or hides its RDF source
+  document.querySelectorAll(".source-toggle").forEach(function(button) {
+    button.addEventListener("click", function() {
+      var source = this.closest(".ontology-panel").querySelector(".ontology-source");
+      source.hidden = !source.hidden;
+      this.classList.toggle("active", !source.hidden);
+      this.setAttribute("aria-expanded", String(!source.hidden));
+    });
+  });
+
+  // a link to an ontology in the folded group of headers opens the group first
+  (function() {
+    function reveal() {
+      var target = location.hash && document.getElementById(location.hash.slice(1));
+      if (!target) return;
+      for (var el = target.parentNode; el; el = el.parentNode) {
+        if (el.tagName == "DETAILS") el.open = true;
+      }
+      target.scrollIntoView();
+    }
+    window.addEventListener("hashchange", reveal);
+    reveal();
+  })();
+</script>
 {%- endmacro %}
