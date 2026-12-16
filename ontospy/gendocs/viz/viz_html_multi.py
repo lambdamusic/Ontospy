@@ -18,7 +18,9 @@ from ..utils import *
 from ..actions import *
 from ..viz_factory import VizFactory
 from ...core.utils import uri2niceString, slugify, firstStringInList
-from rdflib.namespace import DC, DCTERMS, OWL, RDFS
+from rdflib import URIRef
+from rdflib.namespace import DC, DCTERMS, FOAF, OWL, RDFS
+from pygments.formatters import HtmlFormatter
 
 
 
@@ -212,21 +214,60 @@ def _best_value(o, predicates):
     return ""
 
 
+# OWL's own properties of an ontology, about its versions (backlog #67): a section of
+# its panel apart from the Metadata, as are the imports
+VERSION_PREDICATES = [(OWL.versionInfo, "Version"), (OWL.versionIRI, "Version IRI"),
+                      (OWL.priorVersion, "Prior version"),
+                      (OWL.backwardCompatibleWith, "Backward compatible with"),
+                      (OWL.incompatibleWith, "Incompatible with")]
+
+
+# who made an ontology (backlog #67): a section of its panel apart from the Metadata.
+# Attribution vocabularies vary: a property not listed here stays in the Metadata.
+CREDIT_PREDICATES = [DCTERMS.creator, DC.creator, FOAF.maker,
+                     URIRef("http://schema.org/author"), URIRef("https://schema.org/author"),
+                     URIRef("http://schema.org/creator"), URIRef("https://schema.org/creator"),
+                     DCTERMS.contributor, DC.contributor, DCTERMS.publisher, DC.publisher,
+                     DCTERMS.rightsHolder]
+
+
 class OntologyInfo(object):
     """An ontology of the graph, for the Overview and Ontologies pages (backlog #62): its
-    title, version and description, and the entities it defines, by kind"""
+    title, version and description, the entities it defines, by kind, its imports,
+    versions and credits, and the rest of its metadata (backlog #67)"""
 
     def __init__(self, ontology):
         self.ontology = ontology
         self.uri = ontology.uri
         self.title = _best_value(ontology, ONTOLOGY_TITLE_PREDICATES) or str(ontology.uri)
-        self.version = _best_value(ontology, [OWL.versionInfo]) or _best_value(ontology, [OWL.versionIRI])
+        self.version = _best_value(ontology, [OWL.versionInfo])
         self.description = _best_value(ontology, ONTOLOGY_DESCRIPTION_PREDICATES)
         self.anchor = "ontology-" + slugify(str(ontology.uri))
         self.entities = {kind: [] for kind, _ in ENTITY_KINDS}
+        # [(URI, the OntologyInfo if in the graph, else None)], by ontologies_info()
+        self.imports = []
+        # [(label, value, the OntologyInfo it names if in the graph, else None)], idem
+        self.versions = []
+        self.source = ""  # its RDF, highlighted, set by the viz
+
+    def _qnames(self, predicates):
+        return {self.ontology._build_qname(p) for p in predicates}
+
+    def credits(self):
+        """its creators, contributors, publisher, as metadata() gives them"""
+        credit = self._qnames(CREDIT_PREDICATES)
+        return [(prop, values) for prop, values in self.ontology.metadata() if prop in credit]
 
     def metadata(self):
-        return self.ontology.metadata()
+        """its metadata, without the imports, versions and credits, which have their own
+        sections"""
+        apart = self._qnames([p for p, _ in VERSION_PREDICATES] + [OWL.imports] + CREDIT_PREDICATES)
+        return [(prop, values) for prop, values in self.ontology.metadata() if prop not in apart]
+
+    @property
+    def show_versions(self):
+        """a Versions section, when there's more than the version the tag shows"""
+        return any(label != "Version" for label, _, _ in self.versions)
 
     @property
     def count(self):
@@ -259,6 +300,20 @@ def ontologies_info(g):
                 if prefixes:
                     owner = by_uri[max(prefixes, key=len)]
             (owner.entities[kind] if owner else elsewhere[kind]).append(e)
+    # an import (or a prior version) names an ontology by its URI, or its version IRI (as
+    # FIBO's modules do)
+    by_import = dict(by_uri)
+    for i in infos:
+        for v in i.ontology.rdflib_graph.objects(i.uri, OWL.versionIRI):
+            by_import.setdefault(str(v).rstrip("/#"), i)
+    for i in infos:
+        i.imports = [(u, by_import.get(str(u).rstrip("/#")))
+                     for u in sorted(i.ontology.rdflib_graph.objects(i.uri, OWL.imports), key=str)]
+        i.versions = []
+        for p, label in VERSION_PREDICATES:
+            for v in sorted(i.ontology.rdflib_graph.objects(i.uri, p), key=str):
+                named = by_import.get(str(v).rstrip("/#")) if isinstance(v, URIRef) else None
+                i.versions.append((label, v, named if named is not i else None))
     return infos, elsewhere
 
 
@@ -301,6 +356,8 @@ class KompleteViz(VizFactory):
         # the ontologies of the graph and the entities each defines, for the Overview and
         # the Ontologies page (backlog #62)
         ontologies, elsewhere = ontologies_info(self.ontospy_graph)
+        for o in ontologies:
+            o.source = self.highlight_code(o.ontology).get("pygments_code", "")
 
         # OVERVIEW (index.html) - the graph at a glance, its ontologies, the hierarchy and
         # the density of the classes, properties and concepts, drawn as in the D3 vizs
@@ -321,7 +378,8 @@ class KompleteViz(VizFactory):
 
         # ONTOLOGIES - a panel per ontology, with the entities it defines
         contents = self._renderTemplate("html-multi/ontologies.html", extraContext={
-            "theme": self.theme, "ontologies": ontologies, "elsewhere": elsewhere})
+            "theme": self.theme, "ontologies": ontologies, "elsewhere": elsewhere,
+            "pygments_code_css": HtmlFormatter().get_style_defs(".highlight")})
         self._save2File(contents, "ontologies.html", self.output_path)
 
         # STATISTICS - now a redirect to the Overview, so that old links keep working

@@ -271,6 +271,16 @@ ONTO_METADATA_TTL = """
 """
 
 
+def test_ontology_metadata_list():
+	"""backlog #67: an RDF list (eg Brick's creators) gives its items, not rdf:first/rdf:rest"""
+	data = ONTO_METADATA_TTL.replace("dcterms:creator [", "dcterms:contributor ( [ foaf:name \"Grace Hopper\" ] <http://example.org/bob> ) ;\n    dcterms:creator [")
+	meta = dict(Ontospy(data=data, rdf_format="turtle").all_ontologies[0].metadata())
+	contributors = meta["dcterms:contributor"]
+	assert [str(c) for c in contributors if not isinstance(c, dict)] == ["http://example.org/bob"]
+	assert [c["label"] for c in contributors if isinstance(c, dict)] == ["Grace Hopper"]
+	assert "rdf:first" not in str(meta)
+
+
 def test_ontology_metadata():
 	"""#23: the ontology's own properties, sorted, each once; blank nodes nested, not flattened"""
 	g = Ontospy(data=ONTO_METADATA_TTL, rdf_format="turtle")
@@ -292,8 +302,11 @@ def test_ontology_metadata_rendered(viz_id, tmp_path):
 	# the metadata entries, not eg the Turtle source some pages show too
 	entry = "* {}" if viz_id == "markdown" else "<dt>{}</dt>"
 	assert out.count(entry.format("dcterms:creator")) == 1
-	assert (out.index(entry.format("dcterms:creator")) < out.index(entry.format("owl:versionInfo"))
+	assert (out.index(entry.format("dcterms:creator")) < out.index(entry.format("dcterms:title"))
 		< out.index(entry.format("rdfs:label")))
+	assert "http://example.org/ada" in out  # a creator's homepage, nested
+	if viz_id != "markdown":  # a creator's name is its label, not repeated under it (backlog #67)
+		assert "<dt>foaf:name</dt>" not in out
 	import re
 	assert not re.search(r"\bn[0-9a-f]{32}b\d+\b", out), "a blank-node id is shown"
 

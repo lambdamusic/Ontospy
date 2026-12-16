@@ -57,6 +57,7 @@ def test_ontologies_info():
 	assert sorted(by_title) == ["All modules", "Ports", "Ships"]
 	ships, ports, allmodules = by_title["Ships"], by_title["Ports"], by_title["All modules"]
 	assert ships.version == "1.2"
+	assert not ships.show_versions  # only owl:versionInfo, which the tag shows (backlog #67)
 	# by namespace, and by rdfs:isDefinedBy, which wins over the namespace (Harbour is in ships#)
 	assert names(ships.entities["classes"]) == ["Ship", "Tanker"]
 	assert names(ships.entities["properties"]) == ["dockedAt"]
@@ -81,7 +82,7 @@ def test_overview_and_ontologies_pages(tmp_path):
 	assert 'href="statistics.html"' not in read(out, ship_page)
 
 	onto = read(out, "ontologies.html")
-	panels = re.findall(r'<div class="panel panel-default ontology-panel"[^>]*>\s*<div class="panel-heading">\s*<h3 class="panel-title">([^<]*)</h3>', onto)
+	panels = re.findall(r'<div class="panel panel-default ontology-panel"[^>]*>\s*<div class="panel-heading">\s*(?:<button[^>]*>[^<]*</button>\s*)?<h3 class="panel-title">([^<]*)</h3>', onto)
 	assert panels == ["Ships", "Ports", "All modules", "Defined elsewhere"]  # the largest first
 	assert '<summary>Headers without entities (1)</summary>' in onto
 	assert "2 classes, 1 property" in onto  # Ships
@@ -120,3 +121,53 @@ def test_single_ontology_has_no_summaries(tmp_path):
 	assert "ontologies-summary" not in onto and '<h3 class="panel-title">Summary</h3>' not in onto
 	assert 'class="panel panel-default ontology-panel" id="ontology-' in onto
 	assert 'id="defined-elsewhere"' in onto and "Note: an entity belongs" in onto
+
+
+IMPORTS = """
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+
+<http://example.org/ships> a owl:Ontology ; dcterms:title "Ships" ;
+    owl:imports <http://example.org/ports>, <http://elsewhere.example.org/units> ;
+    owl:versionIRI <http://example.org/ships/2.0> ;
+    dcterms:license <https://creativecommons.org/licenses/by/4.0/> ;
+    dcterms:modified "2026-12-01" ;
+    dcterms:creator "Ada", "Alan" ; dcterms:publisher <http://example.org/press> .
+<http://example.org/ports> a owl:Ontology ; dcterms:title "Ports" .
+<http://example.org/ships#Ship> a owl:Class .
+"""
+
+
+def test_imports_versions_metadata_and_source(tmp_path):
+	"""an ontology's panel folds its entities, imports and versions (linked to their panel
+	when in the graph, by URI or version IRI), credits and the rest of its metadata; a button shows
+	its RDF source (backlog #67)"""
+	g = Ontospy(data=IMPORTS + "<http://example.org/ports> owl:versionIRI <http://example.org/ports/3.0> .\n"
+		"<http://example.org/ships> owl:imports <http://example.org/ports/3.0> .\n", rdf_format="turtle", verbose=False)
+	infos = ontologies_info(g)[0]
+	ships = [i for i in infos if i.title == "Ships"][0]
+	ports = [i for i in infos if i.title == "Ports"][0]
+	assert [(str(u), i.title if i else None) for u, i in ships.imports] == [
+		("http://elsewhere.example.org/units", None), ("http://example.org/ports", "Ports"),
+		("http://example.org/ports/3.0", "Ports")]
+	assert ships.version == ""  # the tag is owl:versionInfo only, not the version IRI
+	assert [(label, str(v), n.title if n else None) for label, v, n in ships.versions] == [
+		("Version IRI", "http://example.org/ships/2.0", None)]  # its own: not linked
+	assert ships.show_versions and ports.show_versions  # Ports has a version IRI too
+	assert [(p, [str(v) for v in vs]) for p, vs in ships.credits()] == [
+		("dcterms:creator", ["Ada", "Alan"]), ("dcterms:publisher", ["http://example.org/press"])]
+	folded = [prop for prop, _ in ships.metadata()]  # without the imports, versions, credits
+	assert [p for p in folded if p.endswith(("imports", "versionIRI", "license", "modified", "creator", "publisher"))] == [
+		"dcterms:license", "dcterms:modified"]
+
+	out = str(tmp_path)
+	build_visualization(g, HTML_MULTI, path=out)
+	onto = read(out, "ontologies.html")
+	assert "<summary>Imports (3)</summary>" in onto
+	assert '<a href="#%s" title="http://example.org/ports">Ports</a>' % ports.anchor in onto
+	assert '<a href="http://elsewhere.example.org/units" target="_blank">' in onto
+	assert onto.count("<summary>Versions (1)</summary>") == 2
+	assert onto.count("<summary>Credits (3)</summary>") == 1  # Ships only
+	# the source, hidden, shown by a button in the panel's heading
+	assert onto.count('class="btn btn-default btn-xs pull-right source-toggle"') == 2
+	assert '<div class="ontology-source" hidden><div class="highlight">' in onto

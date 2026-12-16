@@ -3,6 +3,7 @@
 
 from colorama import Fore, Style
 import rdflib
+import rdflib.collection
 from itertools import count
 # http://stackoverflow.com/questions/8628123/counting-instances-of-a-class
 
@@ -325,10 +326,16 @@ class Ontology(RdfEntity):
         seen = seen | {subject}
         props = {}
         for p, o in self.rdflib_graph.predicate_objects(subject):
-            if isinstance(o, rdflib.BNode):
-                o = {"properties": self._metadata_for(o, seen) if o not in seen else [],
-                     "label": self._bnode_label(o)}
-            props.setdefault(self._build_qname(p), []).append(o)
+            # an RDF list (eg Brick's creators) gives its items, not rdf:first / rdf:rest
+            if isinstance(o, rdflib.BNode) and (o, rdflib.RDF.first, None) in self.rdflib_graph:
+                items = list(rdflib.collection.Collection(self.rdflib_graph, o))
+            else:
+                items = [o]
+            for o in items:
+                if isinstance(o, rdflib.BNode):
+                    o = {"properties": self._metadata_for(o, seen) if o not in seen else [],
+                         "label": self._bnode_label(o)}
+                props.setdefault(self._build_qname(p), []).append(o)
         # values sorted as text, nested ones last
         return sorted((prop, sorted(values, key=lambda v: (isinstance(v, dict), str(v))))
                       for prop, values in props.items())

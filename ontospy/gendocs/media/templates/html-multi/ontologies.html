@@ -29,6 +29,9 @@
 
     <style>
       .ontology-panel details { margin-top: 8px; }
+      .ontology-panel .highlight pre { max-height: 500px; overflow: auto; margin-bottom: 15px; }
+      .ontology-panel .source-toggle { margin-top: -2px; }
+      .ontology-versions dt { font-weight: normal; opacity: 0.65; }
       /* display: list-item brings back the disclosure triangle, which Bootstrap 3 hides */
       .ontology-panel summary, .ontologies-group > summary { display: list-item; cursor: pointer; }
       .ontologies-group > summary { margin: 30px 0 15px; font-size: 18px; }
@@ -76,7 +79,7 @@
         <p class="text-muted">Entities referred to in this graph, but defined elsewhere (eg a superclass from another ontology).<br>
           Note: an entity belongs to the ontology its <code>rdfs:isDefinedBy</code> names, else to the one whose URI its own starts with.</p>
         <p>{{ counts(elsewhere) }}</p>
-        <details><summary>Entities</summary>{{ entity_lists(elsewhere) }}</details>
+        <details><summary>Entities ({{elsewhere.values()|map("length")|sum}})</summary>{{ entity_lists(elsewhere) }}</details>
       </div>
     </div>
     {% endif %}
@@ -88,6 +91,16 @@
 
 {% block extrajs %}
 <script type="text/javascript">
+  // the button in an ontology's heading shows or hides its RDF source
+  document.querySelectorAll(".source-toggle").forEach(function(button) {
+    button.addEventListener("click", function() {
+      var source = this.closest(".ontology-panel").querySelector(".ontology-source");
+      source.hidden = !source.hidden;
+      this.classList.toggle("active", !source.hidden);
+      this.setAttribute("aria-expanded", String(!source.hidden));
+    });
+  });
+
   // a link to an ontology in the folded group of headers opens the group first
   (function() {
     function reveal() {
