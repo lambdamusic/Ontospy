@@ -70,17 +70,19 @@ Options:
   -h, --help             Show this message and exit.
 ```
 
-The visualizations, as listed by `--showtypes`; `--type` takes the number or the ID:
+The visualizations, as listed by `--showtypes`. `--type` takes the ID, or the number, as in older versions:
 
-| `--type` | ID | Output |
+| ID | `--type` number | Output |
 |---|---|---|
-| 1 | `html-simple` | Html, a single page with the whole vocabulary |
-| 2 | `html-complex` | Html, a page per entity, with trees, an A–Z index, statistics and SHACL shapes. What the [examples](https://lambdamusic.github.io/ontospy-examples/index.html) use. The sidebar's list of entities and the rows of the class pages' Usage tables are in `sidebar.js` and `usage.js`, next to the pages, and are shown with JavaScript |
-| 3 | `markdown` | Markdown, a file per entity, eg for a wiki or a Git repository |
-| 4 | `d3-dendogram` | D3 dendrogram: collapsible trees of classes, properties and concepts |
-| 5 | `d3-bubble-chart` | D3 bubble chart: shows where an ontology has most subclasses |
-| 6 | `d3-pack-hierarchy` | D3 pack hierarchy: the hierarchy as nested circles, click to zoom |
-| 12 | `network-3d` | Experimental. The classes and their instances as one 3D network (three.js), with subclass, type and instance-to-instance edges, and a property's domain to its range. Layouts: classes above and instances below, a plane per level of the class tree, a sphere, force-directed. Click a node to select it, again for its details; Focus (or F) shows only it and what is around it. The data is in `network-data.js`, next to the page; above 250,000 instances, a sample is shown |
+| **Documentation** | | |
+| `html-complex` | 2 | Html, a page per entity, with trees, an A–Z index, statistics and SHACL shapes. What the [examples](https://lambdamusic.github.io/ontospy-examples/index.html) use. The sidebar's list of entities and the rows of the class pages' Usage tables are in `sidebar.js` and `usage.js`, next to the pages, and are shown with JavaScript |
+| `html-simple` | 1 | Html, a single page with the whole vocabulary |
+| `markdown` | 3 | Markdown, a file per entity, eg for a wiki or a Git repository |
+| **Interactive views** | | |
+| `d3-dendogram` | 4 | D3 dendrogram: collapsible trees of classes, properties and concepts |
+| `d3-bubble-chart` | 5 | D3 bubble chart: shows where an ontology has most subclasses |
+| `d3-pack-hierarchy` | 6 | D3 pack hierarchy: the hierarchy as nested circles, click to zoom |
+| `network-3d` | 12 | Experimental. The classes and their instances as one 3D network (three.js), with subclass, type and instance-to-instance edges, and a property's domain to its range. Layouts: classes above and instances below, a plane per level of the class tree, a sphere, force-directed. Click a node to select it, again for its details; Focus (or F) shows only it and what is around it. The data is in `network-data.js`, next to the page; above 250,000 instances, a sample is shown |
 
 Four interactive visualizations were removed in 2.6 (bar hierarchy, partition table, rotating cluster and the Sigma.js force-directed graph, `--type` 7 to 10). Their numbers aren't reused for now, so asking for one fails with a message rather than building something else: new visualizations are numbered from 11 (11 is kept for a 2D version of the network, not released).
 

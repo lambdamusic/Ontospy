@@ -17,7 +17,7 @@ ONTODOCS_VIZ_STATIC = _dirname + "/media/static/"
 
 try:
     from .CONFIG import VISUALIZATIONS_LIST, BOOTSWATCH_THEMES, BOOTSWATCH_THEME_DEFAULT, \
-        REMOVED_VISUALIZATIONS, REMOVED_IN
+        REMOVED_VISUALIZATIONS, REMOVED_IN, VISUALIZATIONS_DISPLAY
     VISUALIZATIONS_LIST = VISUALIZATIONS_LIST['Visualizations']
 except:  # Mother of all exceptions
     printDebug("Visualizations configuration file not found.", fg="red")
@@ -30,11 +30,51 @@ def viz_number(index):
     return VISUALIZATIONS_LIST[index].get('Number', index + 1)
 
 
+def _display_list():
+    """the vizs as --showtypes and the chooser list them (VISUALIZATIONS_DISPLAY): a list
+    of (group, [index in VISUALIZATIONS_LIST, ...]); a viz missing from the display order
+    goes at the end of the last group"""
+    ids = [v['ID'] for v in VISUALIZATIONS_LIST]
+    out, listed = [], set()
+    for group, members in VISUALIZATIONS_DISPLAY:
+        indexes = [ids.index(m) for m in members if m in ids]
+        listed.update(indexes)
+        out.append((group, indexes))
+    rest = [i for i in range(len(ids)) if i not in listed]
+    if rest:
+        out[-1][1].extend(rest)
+    return out
+
+
+def _display_lines(letters=False):
+    """the lines of the list, with a letter before each viz if `letters`; returns
+    (lines, {letter: index})"""
+    width = max(len(v['ID']) for v in VISUALIZATIONS_LIST) + 2
+    lines, by_letter, k = [], {}, 0
+    for group, indexes in _display_list():
+        lines.append(group)
+        for i in indexes:
+            v = VISUALIZATIONS_LIST[i]
+            mark = ""
+            if letters:
+                letter = "abcdefghijklmnopqrstuvwxyz"[k]
+                by_letter[letter] = i
+                mark = letter + ") "
+                k += 1
+            lines.append("  " + mark + v['ID'].ljust(width) + v.get('Description', v['Title']))
+    return lines, by_letter
+
+
 def show_types():
-    for n, t in enumerate(VISUALIZATIONS_LIST):
-        printInfo("%d. %s (%s)" % (viz_number(n), t['Title'], t['ID']), "green")
-    printInfo("Note: select a viz type by its number or its ID, eg 4 or d3-dendogram.",
-               "comment")
+    """the vizs by ID, grouped (backlog #70); their --type numbers in a note"""
+    lines, _ = _display_lines()
+    for line in lines:
+        printInfo(line, "comment" if not line.startswith(" ") else "green")
+    first = VISUALIZATIONS_LIST[_display_list()[0][1][0]]['ID']
+    printInfo("Use: ontospy gendocs <source> --type %s" % first, "comment")
+    numbers = ", ".join("%s %d" % (VISUALIZATIONS_LIST[i]['ID'], viz_number(i))
+                        for _, indexes in _display_list() for i in indexes)
+    printInfo("A type's number works too, as in older versions: %s." % numbers, "comment")
 
 def show_themes():
     for t in BOOTSWATCH_THEMES:
@@ -69,20 +109,18 @@ def ask_visualization():
     ask user which viz output to use
     """
     printDebug(
-        "Please choose an output format for the ontology visualization: (q=quit)\n",
+        "Please choose an output format for the ontology visualization: (enter=quit)\n",
         "important")
+    lines, by_letter = _display_lines(letters=True)
     while True:
-        text = ""
-        for n, viz in enumerate(VISUALIZATIONS_LIST):
-            text += "%d) %s\n" % (viz_number(n), viz['Title'])
-        var = input(text + ">")
-        if var == "q":
+        var = input("\n".join(lines) + "\n>").strip()
+        if var == "":
             return ""
-        else:
-            n = _viz_index(var)
-            if n is not None:
-                return n
-            printDebug("Invalid selection. Please try again.", "red")
+        # a letter of the menu, else an ID or a --type number
+        n = by_letter.get(var.lower(), _viz_index(var))
+        if n is not None:
+            return n
+        printDebug("Invalid selection. Please try again.", "red")
 
 
 def _viz_index(choice):
@@ -113,9 +151,7 @@ def select_visualization(n):
     for number, (viz_id, title) in REMOVED_VISUALIZATIONS.items():
         if str(n).strip() in (str(number), viz_id):
             printDebug(
-                "The '%s' visualization was removed in Ontospy %s. The interactive ones "
-                "left are 4 (d3-dendogram), 5 (d3-bubble-chart), 6 (d3-pack-hierarchy) "
-                "and 12 (network-3d):"
+                "The '%s' visualization was removed in Ontospy %s. The ones left are:"
                 % (title, REMOVED_IN), "red")
             show_types()
             raise SystemExit(1)

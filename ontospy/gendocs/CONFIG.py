@@ -5,40 +5,48 @@ VISUALIZATIONS_LIST = {
     "Visualizations": [{
         "ID": "html-simple",
         "Title": "Html: single page",
-        "Description": "@todo",
+        "Description": "Html, a single page",
     },
                        {
                            "ID": "html-complex",
                            "Title": "Html: multi page",
-                           "Description": "@todo",
+                           "Description": "Html, a page per entity",
                        },
                        {
                            "ID": "markdown",
                            "Title": "Markdown: multi page",
-                           "Description": "@todo",
+                           "Description": "Markdown, a file per entity",
                        },
                        {
                            "ID": "d3-dendogram",
                            "Title": "D3 Dendrogram",
-                           "Description": "@todo",
+                           "Description": "D3 dendrogram: collapsible trees",
                        },
                        {
                            "ID": "d3-bubble-chart",
                            "Title": "D3 Bubble chart",
-                           "Description": "@todo",
+                           "Description": "D3 bubble chart",
                        },
                        {
                            "ID": "d3-pack-hierarchy",
                            "Title": "D3 Pack hierarchy",
-                           "Description": "@todo",
+                           "Description": "D3 pack hierarchy: nested circles",
                        },
                        {
                            "ID": "network-3d",
                            "Title": "Network 3D (classes and instances), experimental",
-                           "Description": "Experimental: the classes and their instances as a 3D network",
+                           "Description": "Network 3D: classes and instances (experimental)",
                            "Number": 12,
                        }]
 }
+
+# How --showtypes and the interactive chooser list them (backlog #70): by group, in this
+# order, by ID and Description. The list above keeps its order, since a viz's --type number
+# and its index in build_visualization() come from its position.
+VISUALIZATIONS_DISPLAY = [
+    ("Documentation", ["html-complex", "html-simple", "markdown"]),
+    ("Interactive views", ["d3-dendogram", "d3-bubble-chart", "d3-pack-hierarchy", "network-3d"]),
+]
 
 # A viz's --type number is its position in the list above, from 1, unless it has a
 # "Number": new vizs take numbers above 10, so that the removed ones below aren't reused.

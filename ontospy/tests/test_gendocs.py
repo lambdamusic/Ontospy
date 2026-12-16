@@ -100,6 +100,46 @@ def test_ask_visualization_rejects_zero(monkeypatch):
 	assert ask_visualization() == 3
 
 
+def test_chooser_letters_ids_and_numbers(monkeypatch, capsys):
+	"""backlog #70: the interactive menu lists the vizs by group and ID, with a letter each;
+	a letter, an ID or a --type number picks one, and enter quits"""
+	from ..gendocs.actions import VISUALIZATIONS_LIST
+	ids = [v["ID"] for v in VISUALIZATIONS_LIST]
+	prompts = []
+	def answer(*values):
+		it = iter(values)
+		def fake(prompt=""):
+			prompts.append(prompt)
+			return next(it)
+		monkeypatch.setattr("builtins.input", fake)
+	answer("a")
+	assert ids[ask_visualization()] == "html-complex"  # the first listed
+	menu = prompts[-1]
+	assert menu.index("Documentation") < menu.index("a) html-complex") < menu.index("Interactive views")
+	assert "g) network-3d" in menu and "12" not in menu
+	answer("G")
+	assert ids[ask_visualization()] == "network-3d"
+	answer("markdown")
+	assert ids[ask_visualization()] == "markdown"
+	answer("2")
+	assert ids[ask_visualization()] == "html-complex"
+	answer("")
+	assert ask_visualization() == ""
+	answer("z", "7", "b")  # no such letter; a removed number; then html-simple
+	assert ids[ask_visualization()] == "html-simple"
+
+
+def test_showtypes_by_id(capsys):
+	"""backlog #70: --showtypes lists IDs by group, and the numbers in a note"""
+	from ..gendocs.actions import show_types
+	show_types()
+	out = capsys.readouterr()
+	text = out.out + out.err
+	assert text.index("Documentation") < text.index("html-complex") < text.index("Interactive views") < text.index("network-3d")
+	assert "--type html-complex" in text
+	assert "html-complex 2" in text and "network-3d 12" in text
+
+
 def test_html_single_not_too_wide(pizza, tmp_path):
 	"""#35: a fixed 3000em width on the class trees made the page ~48,000px wide"""
 	build_visualization(pizza, 0, path=str(tmp_path))
