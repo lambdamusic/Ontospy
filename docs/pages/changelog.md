@@ -6,7 +6,7 @@ title: Changelog
 
 Summary of changes.
 
-## Unreleased
+## Dec, 2026: v 2.9
 
 - Fix: an entity whose English label is tagged with a region (`@en-US`, `@en-GB`) and which also has a label in another language was titled in the other language (a regression in 2.8): FIBO BE's SpecialPurposeVehicle showed "fonds commun de placement". A label in a regional variant of the preferred language now comes right after one in the language itself, before untagged ones; the same for descriptions, and for an index's title. Of the 9,529 entities of the 35 ontologies on the examples site, 2 change. Language tags are also compared ignoring case
 - Fix: docs built from a file with no ontology header (no `owl:Ontology`, as with schema.org or Dublin Core Terms) were titled with the file's full path, so every page's title and navbar showed the builder's user name and folders (eg `/Users/<name>/rdf/schemaorg-30.1.ttl`). Now the file name alone (`schemaorg-30.1.ttl`); a URL is kept as it is. Without `-o`, `gendocs` names its output folder after the title, so that folder's name is shorter too
