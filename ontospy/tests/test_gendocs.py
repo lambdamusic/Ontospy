@@ -519,9 +519,14 @@ def test_html_multi_statistics_charts(pizza, tmp_path):
 	assert set(json.loads(re.search(r"var data = (\{\".*\});\n", stats).group(1))["classes"]) == {"bubble"}
 	info = json.loads(re.search(r"var info = (.*);\n", page).group(1))
 	veneziana = [c for c in pizza.all_classes if c.qname == "pizza.owl:Veneziana"][0]
-	title, qname, slug, description, parents, children = info["classes"][str(veneziana.id)]
+	title, qname, slug, description, parents, children, uri, label = info["classes"][str(veneziana.id)]
 	assert (title, qname, slug) == (veneziana.title, veneziana.qname, veneziana.slug)
 	assert sorted(parents) == sorted(p.id for p in veneziana.parents())
+	assert uri == "http://www.co-ode.org/ontologies/pizza/pizza.owl#Veneziana"  # pizza.owl: doesn't expand
+	# a URI in code style links to its address, in a new tab
+	assert re.search(r'<dd><a href="(http[^"]+)" class="code-link" target="_blank" rel="noopener"><code>\1</code></a></dd>', page)
+	# the drawer's links move the charts (backlog #68)
+	assert "function focusCharts" in page and "return {select: select};" in page
 	assert "toplayerChart" not in page
 	# the number of triples, without a chart, and the entity types, on the Statistics page
 	assert "{:,}".format(pizza.triplesCount()) in stats and "triplesStats" not in stats

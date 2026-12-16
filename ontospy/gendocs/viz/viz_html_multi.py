@@ -173,11 +173,22 @@ def statistics_charts(g, max_pack_nodes=MAX_PACK_NODES):
 
 
 def entity_info(g, max_description=None):
-    """For the drawer of the Overview, the basics of each entity, by kind and id:
-    [title, qname, page (without .html), description, [parent ids], number of children],
-    and for properties also [domains] and [ranges], each as [id or None, name]; plus
-    "deprecated", the ids of the deprecated ones. The description is in full, unless
-    max_description (characters) is given: on schema.org that adds 60 KB"""
+    """For the drawer of the charts, the basics of each entity, by kind and id:
+
+        [title, qname, page (without .html), description, [parent ids], [child ids],
+         URI, label]
+
+    plus, for properties, [domains] and [ranges], each as [id or None, name]. `URI` is 0
+    when the qname
+    expands to it with "namespaces" ({prefix: namespace}), which saves most of their size;
+    `label` (rdfs:label, skos:prefLabel) is 0 when there's none, 1 when it's the
+    qname's local name, as for most of schema.org's (backlog #68). Also
+    "deprecated", the ids of the deprecated entities.
+
+    The description is in full, unless max_description (characters) is given: on
+    schema.org that adds 60 KB"""
+    namespaces = {prefix: str(uri) for prefix, uri in g.namespaces}
+
     def short(text):
         text = "\n".join(" ".join(line.split()) for line in (text or "").strip().splitlines())
         if max_description and len(text) > max_description:
@@ -189,15 +200,25 @@ def entity_info(g, max_description=None):
         return [[e.id, e.title] if hasattr(e, "id") else [None, uri2niceString(e, g.namespaces)]
                 for e in entities]
 
+    def uri(e):
+        prefix, _, local = e.qname.rpartition(":")
+        return 0 if prefix in namespaces and namespaces[prefix] + local == str(e.uri) else str(e.uri)
+
+    def label(e):
+        text = str(e.bestLabel(qname_allowed=False))
+        return 1 if text and text == e.qname.rpartition(":")[2] else (text or 0)
+
     def info(e):
         return [e.title, e.qname, e.slug, short(e.bestDescription()),
-                [p.id for p in e.parents()], len(e.children())]
+                [p.id for p in e.parents()], [c.id for c in e.children()],
+                uri(e), label(e)]
 
     return {
         "classes": {c.id: info(c) for c in g.all_classes},
         "properties": {p.id: info(p) + [named(p.domains), named(p.ranges)] for p in g.all_properties},
         "concepts": {c.id: info(c) for c in g.all_skos_concepts},
         "deprecated": sorted(_deprecated_ids(g)),
+        "namespaces": namespaces,
     }
 
 ONTOLOGY_TITLE_PREDICATES = [DCTERMS.title, DC.title, RDFS.label]

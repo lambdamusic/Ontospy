@@ -2,8 +2,11 @@
    (d3/d3_bubble_chart.html, d3/d3_pack_hierarchy.html) and by html-multi's statistics
    page. Each draws into a container (a CSS selector) the tree built by
    build_D3bubbleChart / build_D3treeStandard (gendocs/utils.py); a click on an entity
-   calls onSelect(objid): the D3 visualizations open the side panel, html-multi opens the
-   entity's page. Needs d3 v7 and shared/js_d3_helpers.html. #}
+   calls onSelect(objid): the D3 visualizations open the side panel, html-multi its
+   drawer. Each returns {select(objid, zoom)}: it marks the entity's circle and, with zoom,
+   brings it into view (the pack zooms to it, or to its parent's circle for a leaf; for
+   objid null, it zooms out all the way); it returns the element to scroll to, or null if
+   the entity isn't in the chart (backlog #68). Needs d3 v7 and shared/js_d3_helpers.html. #}
 
 <style type="text/css">
 
@@ -31,6 +34,11 @@
 	.pack circle:hover {
 		stroke: #ff7f0e;
 		stroke-width: 1.5px;
+	}
+
+	.bubble circle.selected, .pack circle.selected {
+		stroke: #ff7f0e;
+		stroke-width: 3px;
 	}
 
 	.pack circle.focus {
@@ -125,6 +133,18 @@
 					d3.select(this).remove();
 				}
 			});
+
+		return {
+			select: function(objid) {
+				var found = null;
+				node.select("circle").classed("selected", function(d) {
+					var hit = String(d.data.objid) === String(objid);
+					if (hit) found = this;
+					return hit;
+				});
+				return found;
+			}
+		};
 	}
 
 
@@ -252,6 +272,20 @@
 			});
 		}
 
+		// mark an entity's circle (its first, as one with several parents appears under
+		// each) and, with zoom, zoom to it, or to its parent's for a leaf
+		function select(objid, withZoom) {
+			var found = root.descendants().find(function(d) { return String(d.data.objid) === String(objid); });
+			circle.classed("selected", function(d) { return d === found; });
+			if (objid == null) {
+				if (withZoom) zoom(null, root);
+				return svg.node();
+			}
+			if (!found) return null;
+			if (withZoom) zoom(null, found.children ? found : (found.parent || root));
+			return svg.node();
+		}
+
 		function zoom(event, d) {
 			focus = d;
 			label.style("display", "none");
@@ -263,6 +297,8 @@
 				});
 			transition.on("end", showLabels);
 		}
+
+		return {select: select};
 	}
 
 </script>

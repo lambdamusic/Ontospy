@@ -64,7 +64,7 @@
     {% if o.source %}<div class="ontology-source" hidden>{{o.source|safe}}</div>{% endif %}
     <dl>
       <dt>URI</dt>
-      <dd><code>{{o.uri}}</code></dd>
+      <dd><a href="{{o.uri}}" class="code-link" target="_blank" rel="noopener"><code>{{o.uri}}</code></a></dd>
     </dl>
 
     {% if o.versions %}

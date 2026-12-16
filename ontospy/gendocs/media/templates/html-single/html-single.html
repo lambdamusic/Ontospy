@@ -11,6 +11,9 @@
 
 
   <style type="text/css" media="screen">
+  /* a URI in code style, linked to its address: underlined on hover */
+  .code-link, .code-link:hover, .code-link:focus {text-decoration: none;}
+  .code-link:hover code, .code-link:focus code {text-decoration: underline;}
 
 
   body {
@@ -819,7 +822,7 @@
 
 				<p class="section-desc"><b>URI</b>
 					<br>
-					<code>{{each.uri}}</code>
+					<a href="{{each.uri}}" class="code-link" target="_blank" rel="noopener"><code>{{each.uri}}</code></a>
 				</p>
 
 				{% if each.bestDescription() %}

@@ -194,3 +194,24 @@ def test_imports_versions_metadata_and_source(tmp_path):
 	assert '<div class="ontology-source" hidden><div class="highlight">' in onto
 	# the ontology panels cut at the same height, with a "Show all" link
 	assert 'document.querySelectorAll(".ontology-panel")' in onto
+
+
+def test_drawer_data():
+	"""the drawer's data (backlog #68): the children's ids, the URI (0 when its qname
+	expands to it), the label (0: none, 1: the qname's local name)"""
+	from ..gendocs.viz.viz_html_multi import entity_info
+	g = Ontospy(data=DATA + '''
+		:Ship rdfs:label "Ship" . :Tanker rdfs:label "Oil tanker" .''', rdf_format="turtle", verbose=False)
+	info = entity_info(g)
+	by_name = {e[1].split(":")[-1]: (i, e) for kind in ("classes", "properties") for i, e in info[kind].items()}
+	ship_id, ship = by_name["Ship"]
+	tanker_id, tanker = by_name["Tanker"]
+	assert ship[5] == [tanker_id] and tanker[4] == [ship_id]
+	port = by_name["Port"][1]
+	assert port[6] == 0  # its qname and the namespaces give the URI
+	prefix, _, local = port[1].rpartition(":")
+	assert info["namespaces"][prefix] + local == "http://example.org/ports#Port"
+	# the default namespace: Ontospy names its prefix after the URI (ships:), so in full
+	assert ship[6] == "http://example.org/ships#Ship"
+	assert (ship[7], tanker[7], port[7]) == (1, "Oil tanker", 0)
+	assert len(ship) == 8
