@@ -26,15 +26,15 @@ The same functionalities are accessible also via a command line application. Thi
 
 Ontospy can be used to generate HTML documentation for an ontology pretty much out-of-the-box. 
 
-See the website [Examples of ontology documentation generated via Ontospy](https://lambdamusic.github.io/ontospy-examples/index.html), or jump straight to the sample [CIDOC-CRM](https://lambdamusic.github.io/ontospy-examples/cidoccrm_ecrm-2022-11owlxml/index.html) or [FOAF](https://lambdamusic.github.io/ontospy-examples/foafrdf/index.html) documentation pages.
+See the website [Examples of ontology documentation generated via Ontospy](https://lambdamusic.github.io/ontospy-examples/index.html), or jump straight to the sample [CIDOC-CRM](https://lambdamusic.github.io/ontospy-examples/cidoc-crm-713ttl/index.html) or [FOAF](https://lambdamusic.github.io/ontospy-examples/foafrdf/index.html) documentation pages.
 
 > From version 2.0, the documentation generation libraries are installed by default with Ontospy. Previously, third party dependencies (e.g. Django) had to be installed separately. 
 
 ## Status
 
-[![Maintenance](https://img.shields.io/badge/Maintained%3F-yes-green.svg)](https://GitHub.com/Naereen/StrapDown.js/graphs/commit-activity)
+[![Maintenance](https://img.shields.io/badge/Maintained%3F-yes-green.svg)](https://github.com/lambdamusic/Ontospy/commits/master)
 
-I have little time to spend on this project these days, so I'm mainly focusing on bug fixes and maintenance. Happy to review PRs if you want to add more functionalities! 
+Ontospy is under active development again: recent releases have reworked the HTML documentation (a home page per ontology, charts, SHACL shapes), added an SQLite export of an ontology (`ontospy index`), and an experimental 3D view of classes and instances. See the [changelog](https://lambdamusic.github.io/Ontospy/pages/changelog.html) for details. Issues and PRs are welcome!
 
 ## Development
 
