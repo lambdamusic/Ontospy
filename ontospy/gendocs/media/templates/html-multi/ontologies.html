@@ -1,0 +1,45 @@
+{% extends "html-multi/base.html" %}
+{% from "html-multi/ontology_macros.html" import ontologies_list, panel_styles, panel_script, cap_script %}
+
+{# The Ontologies page, for a graph with several ontologies (backlog #62): a summary, a
+   panel per owl:Ontology, headed by its title, with the entities it defines and its
+   metadata (versions, credits, imports, the rest); those defining no entities (eg metadata or "all" modules) folded in one group;
+   then the entities defined in none of them. Long panels are cut short with a
+   "Show all" link. With one ontology, its panel is on the
+   landing page (index.html) and this page redirects there. #}
+
+
+{% block navbar %}
+    {% set thispage="ontologies" %}
+    {% include "html-multi/navbar.html" %}
+{% endblock navbar %}
+
+
+{% block sidebar %}
+    {% set thispage="ontologies" %}
+    {% include "html-multi/sidebar.html" %}
+{% endblock sidebar %}
+
+
+{% block bodycontent %}
+
+    {% set thispage="ontologies" %}
+    {% include "html-multi/breadcrumbs.html" %}
+
+    <div class="page-header">
+      <h3>Ontologies <small>{{ontologies|length}} in this graph</small></h3>
+    </div>
+
+    {{ panel_styles() }}
+    {{ ontologies_list(ontologies, elsewhere) }}
+
+    <div class="container margin50"></div>
+
+{% endblock bodycontent %}
+
+
+{% block extrajs %}
+{{ panel_script() }}
+{# the ontology panels all of the same height at most, with a link to show them in full #}
+{{ cap_script(".ontology-panel") }}
+{% endblock extrajs %}

@@ -1,170 +1,137 @@
 {% extends "html-multi/base.html" %}
+{% from "html-multi/ontology_macros.html" import ontologies_list, elsewhere_panel, panel_styles, panel_script, cap_script, summary_table %}
+
+{# The home page (backlog #62): the graph's ontologies (for one, its metadata; for
+   several, the largest, linking to the Ontologies page), the namespaces and the metrics
+   side by side, and the entity hierarchy chart. The rest of the statistics are on
+   statistics.html. #}
 
 
 {% block navbar %}
-
     {% set thispage="home" %}
-
     {% include "html-multi/navbar.html" %}
-
-    
-
 {% endblock navbar %}
 
 
 {% block sidebar %}
-
     {% set thispage="home" %}
-        {% include "html-multi/sidebar.html" %}
-    
-
+    {% include "html-multi/sidebar.html" %}
 {% endblock sidebar %}
 
 
 {% block bodycontent %}
 
-
     {% set thispage="home" %}
-        {% include "html-multi/breadcrumbs.html" %}
-    
+    {% include "html-multi/breadcrumbs.html" %}
 
+    <div class="page-header">
+      <h3>Home</h3>
+    </div>
 
+    {{ panel_styles() }}
 
-        <div class="page-header">
+    {# two columns, the panels of a row of the same height, long ones capped with a
+       "Show all" link: the ontologies (for one, its metadata; for several, the ones
+       defining the most entities, linked to their panel on the Ontologies page) and the
+       namespaces; then the entities defined elsewhere and the metrics #}
+    <style>
+      @media (min-width: 992px) {
+        .home-grid { display: flex; flex-wrap: wrap; }
+        .home-grid > [class*="col-"] { display: flex; flex-direction: column; }
+        .home-grid > [class*="col-"] > .panel { flex: 1 1 auto; }
+        .home-grid > [class*="col-"] > .panel + .panel { flex: 0 0 auto; }
+        /* a panel shown in full: the others in its row keep their own height */
+        .home-grid.uneven, .home-grid.measuring { align-items: flex-start; }
+        .home-grid.uneven > [class*="col-"] > .panel, .home-grid.measuring > [class*="col-"] > .panel { flex: 0 0 auto; }
+      }
+      /* the metadata rows in a narrower column */
+      @media (min-width: 768px) {
+        .home-grid .ontology-panel .panel-body > dl > dt { width: 150px; }
+        .home-grid .ontology-panel .panel-body > dl > dd { margin-left: 165px; }
+      }
+      /* the metrics: labels left aligned, like the other panels */
+      .metrics-panel .dl-horizontal dt { width: 200px; text-align: left; font-weight: normal; }
+      .metrics-panel .dl-horizontal dd { margin-left: 210px; }
+      .metrics-panel .dl-horizontal dt, .metrics-panel .dl-horizontal dd { line-height: 26px; margin-top: 0; margin-bottom: 0; }
+    </style>
 
-            <h3>Home
-{#            <small><a href="#menu-toggle" class="btn btn-default btn-xs" id="menu-toggle">Toggle Menu</a></small>#}
-            </h3>
-
+    {% set metrics %}
+      <div class="panel panel-default metrics-panel">
+        <div class="panel-heading">
+          <h3 class="panel-title">Metrics</h3>
         </div>
-
-{% if  0 %}
-        <div class="row">
-            <div class="container">
-            <div class="col-md-12">
-                {% include "onto_header.html" %}
-                <hr>
-            </div>
-            </div>
-
+        <div class="panel-body">
+          <dl class="dl-horizontal">
+          {% for label, value in stats if label != "Data Sources" %}
+            <dt>{{label}}</dt>
+            <dd>{{ "{:,}".format(value) if value is number else value }}</dd>
+          {% endfor %}
+          </dl>
         </div>
-{% endif %}
-
-
-      <div class="row">
-
-        {# first column #}
-        <div class="col-md-6">
-
-           {% if ontologies%}
-
-           {% for ontology in ontologies %}
-
-           <div class="row"><div class="col-md-12">
-              <div class="panel panel-default">
-            <div class="panel-heading">
-              <h3 class="panel-title">Ontology Metadata</h3>
-            </div>
-            <div class="panel-body">
-              {# <h5 class="well"><code>{{ ontology.uri }}</code></h5>#}
-              <dl>
-                <dt>URI</dt>
-                <dd><code>{{ ontology.uri }}</code></dd>
-              </dl>
-                {% if ontology.metadata() %}
-                    {% from "shared/ontology_metadata.html" import metadata_list %}
-                    {{ metadata_list(ontology.metadata()) }}
-                {% else %}
-                    <i>No metadata available</i>
-                {% endif %}
-
-
-            </div>
+      </div>
+    {% endset %}
+    {# for one ontology, the entities defined elsewhere (if any), with the metrics beside
+       them, else the metrics under the namespaces; for several (where the entities defined
+       elsewhere are a row of the summary), the metrics under the summary #}
+    {% set has_elsewhere = ontologies|length == 1 and (elsewhere.values()|map("length")|sum) %}
+    <div class="row home-grid">
+      <div class="col-md-7">
+      {% if ontologies|length > 1 %}
+        <div class="panel panel-default">
+          <div class="panel-heading">
+            <h3 class="panel-title">Ontologies ({{ontologies|length}})</h3>
           </div>
-           </div></div>
-           {% endfor %}
-        {% endif %}
-
-
-           <div class="row"><div class="col-md-12">
-              <div class="panel panel-default">
-            <div class="panel-heading">
-              <h3 class="panel-title">Metrics</h3>
-            </div>
-            <div class="panel-body">
-                <dl>
-
-                 {% for each in stats %}
-
-                  {% if each.0 != "Data Sources" %}
-
-                      <dt>{{each.0}}</dt>
-                      <dd>{{each.1}}</dd>
-
-                  {% endif %}
-
-                    {% endfor %}
-
-                </dl>
-            </div>
+          <div class="panel-body">
+            {% set ranked = ontologies|sort(attribute="count", reverse=True)|list %}
+            {{ summary_table(ranked[:8], elsewhere=elsewhere) }}
+            <p><a href="ontologies.html">{% if ontologies|length > 8 %}All {{ontologies|length}} ontologies{% else %}Details{% endif %} &rarr;</a></p>
           </div>
-           </div></div>
-
-
-
-
         </div>
-         {# END first column #}
-
-
-        {# second column #}
-        <div class="col-md-6">
-
-
-          {% if namespaces %}
-            <div class="row">
-              <div class="col-md-12">
-                <div class="panel panel-default">
-              <div class="panel-heading">
-                <h3 class="panel-title">Namespaces</h3>
-              </div>
-              <div class="panel-body" style="overflow: auto;">
-                 <dl class="-dl-horizontal" style="--margin-left: -100px;">
-
-                 {% for x, y in namespaces  %}
-                     <dt><span class="label label-info">{{x|default(":")}}</span></dt>
-                     <dd><a href="{{y}}" target="_blank">{{y}}</a></dd>
-
-                 {% endfor %}
-
-                </dl>
-              </div>
-            </div>
-              </div>
-            </div>
-            {% endif %}
-        </div>
-         {# END second column #}
-
+        {{ metrics }}
+      {% else %}
+        {{ ontologies_list(ontologies, elsewhere, heading="Ontology Metadata", with_elsewhere=False) }}
+      {% endif %}
       </div>
 
+      <div class="col-md-5">
+      {% if namespaces %}
+        <div class="panel panel-default">
+          <div class="panel-heading">
+            <h3 class="panel-title">Namespaces ({{namespaces|length}})</h3>
+          </div>
+          <div class="panel-body">
+            <table class="table table-condensed namespaces-table">
+              {% for x, y in namespaces %}
+              <tr><td style="width: 1%; white-space: nowrap;"><span class="label label-info">{{x|default(":", true)}}</span></td><td style="word-break: break-all;"><a href="{{y}}" target="_blank">{{y}}</a></td></tr>
+              {% endfor %}
+            </table>
+          </div>
+        </div>
+      {% endif %}
+      {% if ontologies|length < 2 and not has_elsewhere %}{{ metrics }}{% endif %}
+      </div>
+    </div>
+
+    {% if has_elsewhere %}
+    <div class="row home-grid">
+      <div class="col-md-7">{{ elsewhere_panel(elsewhere) }}</div>
+      <div class="col-md-5">{{ metrics }}</div>
+    </div>
+    {% endif %}
+
+    {# the hierarchy chart #}
+    {% set chart_panels = ["pack"] %}
+    {% include "html-multi/entity_charts.html" %}
 
 
+    <div class="container margin50"></div>
 
-    <div class="container margin50">
-
-
-    </div> <!-- /container -->
-
-
-  {% endblock bodycontent %}
-
-
-
+{% endblock bodycontent %}
 
 
 {% block extrajs %}
-
-
-
+{{ panel_script() }}
+{{ cap_script(".home-grid > [class*='col-'] > .panel") }}
+{% set charts_part = "script" %}
+{% include "html-multi/entity_charts.html" %}
 {% endblock extrajs %}

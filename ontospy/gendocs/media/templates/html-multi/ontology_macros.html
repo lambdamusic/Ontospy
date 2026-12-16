@@ -1,0 +1,329 @@
+{# The ontologies of the graph, for the Overview (index.html) and the Ontologies page
+   (ontologies.html), backlog #62. `o` is an OntologyInfo (viz_html_multi.py); `entities`
+   maps a kind (classes, properties, concepts, shapes) to a list of entities. #}
+
+{% from "shared/ontology_metadata.html" import metadata_list %}
+{% set KINDS = [("classes", "class"), ("properties", "property"), ("concepts", "concept"), ("shapes", "shape")] %}
+
+
+{# "7 classes, 4 properties" #}
+{% macro counts(entities) -%}
+  {%- set parts = [] -%}
+  {%- for kind, singular in KINDS -%}
+    {%- set n = entities[kind]|length -%}
+    {%- if n -%}{%- set _ = parts.append(n ~ " " ~ (singular if n == 1 else kind)) -%}{%- endif -%}
+  {%- endfor -%}
+  {{ parts|join(", ") if parts else "no entities" }}
+{%- endmacro %}
+
+
+{# a table of ontologies: title (linked to its panel on the Ontologies page, `page` is ""
+   on that page itself) and what it defines #}
+{% macro summary_table(ontologies, page="ontologies.html", elsewhere=None) -%}
+<style>
+  .ontologies-summary tr.defined-elsewhere td { border-top: 2px solid #ddd; padding-top: 14px; }
+  /* space above the rule too: the row before it */
+  .ontologies-summary tr:has(+ tr.defined-elsewhere) td { padding-bottom: 14px; }
+</style>
+<table class="table table-condensed ontologies-summary">
+  {% for o in ontologies %}
+  <tr><td><a href="{{page}}#{{o.anchor}}">{{o.title}}</a></td><td class="text-muted">{{ counts(o.entities) }}</td></tr>
+  {% endfor %}
+  {# the entities in none of the ontologies: a row set apart, as it isn't an ontology (grey,
+     below a rule with some space around it; the panel it links to says what it means) #}
+  {% if elsewhere and (elsewhere.values()|map("length")|sum) %}
+  <tr class="defined-elsewhere"><td><a href="{{page}}#defined-elsewhere" class="text-muted">Defined elsewhere</a></td><td class="text-muted">{{ counts(elsewhere) }}</td></tr>
+  {% endif %}
+</table>
+{%- endmacro %}
+
+
+{# the entities, by kind, as lists of links #}
+{% macro entity_lists(entities) -%}
+<dl>
+  {%- for kind, singular in KINDS %}{% if entities[kind] %}
+  <dt>{{kind|capfirst}} ({{entities[kind]|length}})</dt>
+  <dd>{% for e in entities[kind]|sort(attribute="title") %}<a href="{{e.slug}}.html"{% if e.deprecated %} class="deprecated"{% endif %}>{{e.title}}</a>{% if not loop.last %}, {% endif %}{% endfor %}</dd>
+  {%- endif %}{% endfor %}
+</dl>
+{%- endmacro %}
+
+
+{# an ontology's panel, "Ontology Metadata" on the home page for one ontology, headed by
+   its title on the Ontologies page: its URI, then its metadata, all visible, under
+   sub-headings: its versions, credits, imports (versions and imports always as their URI;
+   linked to their panel when in the graph, by URI or by version IRI), the rest, and what it defines; a button in the heading
+   shows its RDF source (backlog #62, #67) #}
+{% macro ontology_panel(o, heading=None) -%}
+<div class="panel panel-default ontology-panel" id="{{o.anchor}}">
+  <div class="panel-heading">
+    {% if o.source %}<button type="button" class="btn btn-default btn-xs pull-right source-toggle" aria-expanded="false">Turtle source</button>{% endif %}
+    <h3 class="panel-title">{{heading or o.title}}</h3>
+  </div>
+  <div class="panel-body">
+    {% if o.source %}<div class="ontology-source" hidden>{{o.source|safe}}</div>{% endif %}
+    <dl>
+      <dt>URI</dt>
+      <dd><a href="{{o.uri}}" class="code-link" target="_blank" rel="noopener"><code>{{o.uri}}</code></a></dd>
+    </dl>
+
+    {% if o.versions %}
+    <h5 class="meta-group">Versions</h5>
+    <dl>
+    {% for prop, v, named in o.versions %}
+      {% if loop.changed(prop) %}<dt>{{prop}}</dt>{% endif %}
+      <dd>{% if named %}<a href="#{{named.anchor}}" title="{{named.title}}">{{v}}</a>{% elif v is url %}<a href="{{v}}" target="_blank">{{v}}</a>{% else %}{{v}}{% endif %}</dd>
+    {% endfor %}
+    </dl>
+    {% endif %}
+
+    {% set credits = o.credits() %}
+    {% if credits %}
+    <h5 class="meta-group">Credits</h5>
+    {{ metadata_list(credits) }}
+    {% endif %}
+
+    {% if o.imports %}
+    <h5 class="meta-group">Imports</h5>
+    {% macro import_link(uri, imported) %}<li>{% if imported %}<a href="#{{imported.anchor}}" title="{{imported.title}}">{{uri}}</a>{% else %}<a href="{{uri}}" target="_blank">{{uri}}</a>{% endif %}</li>{% endmacro %}
+    <dl>
+      <dt>owl:imports</dt>
+      <dd>
+        <ul class="list-unstyled" style="margin-bottom: 0;">
+          {% for uri, imported in o.imports[:10] %}{{ import_link(uri, imported) }}{% endfor %}
+        </ul>
+        {% if o.imports|length > 10 %}
+        <details><summary>{{o.imports|length - 10}} more</summary>
+          <ul class="list-unstyled">
+            {% for uri, imported in o.imports[10:] %}{{ import_link(uri, imported) }}{% endfor %}
+          </ul>
+        </details>
+        {% endif %}
+      </dd>
+    </dl>
+    {% endif %}
+
+    {% set meta = o.metadata() %}
+    <h5 class="meta-group">{% if o.versions or credits or o.imports %}Other{% else %}Metadata{% endif %}</h5>
+    {% if meta %}
+      {{ metadata_list(meta) }}
+    {% else %}
+      <p><i>No metadata</i></p>
+    {% endif %}
+
+    <h5 class="meta-group">Defines</h5>
+    <p>{{ counts(o.entities) }}</p>
+    {% if o.count %}<details><summary>The entities</summary>{{ entity_lists(o.entities) }}</details>{% endif %}
+  </div>
+</div>
+{%- endmacro %}
+
+
+{# all the ontologies of the graph: a summary table when there are several, a panel per
+   ontology (the largest first; those defining no entities folded in one group), then the
+   entities defined in none of them. On the landing page for one ontology, on the
+   Ontologies page for several (backlog #62) #}
+{% macro ontologies_list(ontologies, elsewhere, heading=None, with_elsewhere=True) -%}
+    {# the ones defining the most entities first; then the headers #}
+    {% set defining = ontologies|selectattr("count")|sort(attribute="count", reverse=True)|list %}
+    {% set headers = ontologies|rejectattr("count")|list %}
+
+    {% if not ontologies %}
+      <p style="margin-bottom: 20px;">This graph declares no ontology (<code>owl:Ontology</code>).</p>
+    {% elif ontologies|length > 1 %}
+    {# a summary only for several ontologies: for one it would repeat its panel #}
+    <div class="panel panel-default">
+      <div class="panel-heading">
+        <h3 class="panel-title">Summary</h3>
+      </div>
+      <div class="panel-body">
+        {{ summary_table(defining + headers, page="", elsewhere=elsewhere) }}
+      </div>
+    </div>
+    {% endif %}
+
+    {% for o in defining %}
+      {{ ontology_panel(o, heading) }}
+    {% endfor %}
+
+    {% if headers %}
+      {% if defining %}
+      <details class="ontologies-group">
+        <summary>Headers without entities ({{headers|length}})</summary>
+        {% for o in headers %}{{ ontology_panel(o, heading) }}{% endfor %}
+      </details>
+      {% else %}
+        {% for o in headers %}{{ ontology_panel(o, heading) }}{% endfor %}
+      {% endif %}
+    {% endif %}
+
+    {% if with_elsewhere and ontologies %}{{ elsewhere_panel(elsewhere) }}{% endif %}
+{%- endmacro %}
+
+
+{# the entities in none of the ontologies, if any #}
+{% macro elsewhere_panel(elsewhere) -%}
+    {% if elsewhere and (elsewhere.values()|map("length")|sum) %}
+    <div class="panel panel-default ontology-panel" id="defined-elsewhere">
+      <div class="panel-heading">
+        <h3 class="panel-title">Defined elsewhere</h3>
+      </div>
+      <div class="panel-body">
+        {# the rule deciding which ontology an entity belongs to, on hover #}
+        <p class="text-muted">Entities this graph refers to but doesn't define, eg a superclass from another ontology.
+          <span class="info-tip" title="An entity belongs to the ontology its rdfs:isDefinedBy names, else to the one whose URI its own starts with.">&#9432;</span></p>
+        <p>{{ counts(elsewhere) }}</p>
+        <details><summary>Entities ({{elsewhere.values()|map("length")|sum}})</summary>{{ entity_lists(elsewhere) }}</details>
+      </div>
+    </div>
+    {% endif %}
+{%- endmacro %}
+
+
+{# the styles and scripts of the ontology panels, for the pages that show them #}
+{% macro panel_styles() -%}
+    <style>
+      .ontology-panel details { margin-top: 8px; }
+      .ontology-panel .highlight pre { max-height: 500px; overflow: auto; margin-bottom: 15px; }
+      .ontology-panel .source-toggle { margin-top: -2px; }
+      /* the metadata as rows, label left and value right (not the nested lists, eg a
+         creator's details, which stay under their value) */
+      @media (min-width: 768px) {
+        .ontology-panel .panel-body > dl > dt { float: left; clear: left; width: 230px; overflow-wrap: anywhere; }
+        .ontology-panel .panel-body > dl > dd { margin-left: 245px; margin-bottom: 6px; overflow-wrap: anywhere; }
+        .ontology-panel .panel-body > dl::after { content: ""; display: table; clear: both; }
+        /* nested lists too, with a narrower label column */
+        .ontology-panel .panel-body > dl > dd dl > dt { float: left; clear: left; width: 140px; font-weight: normal; opacity: 0.75; overflow-wrap: anywhere; }
+        .ontology-panel .panel-body > dl > dd dl > dd { margin-left: 150px; overflow-wrap: anywhere; }
+        /* its own block context, so that its labels' clear doesn't clear the outer label */
+        .ontology-panel .panel-body > dl > dd dl { display: flow-root; }
+        /* label and value rows of the same height, so they stay level */
+        .ontology-panel .panel-body > dl > dd dl > dt,
+        .ontology-panel .panel-body > dl > dd dl > dd { line-height: 22px; margin-top: 0; margin-bottom: 4px; }
+        .ontology-panel .panel-body > dl > dd dl > dd p { margin: 0; }
+      }
+      .info-tip { cursor: help; }
+      .ontology-panel .meta-group { text-transform: uppercase; font-size: 11px; letter-spacing: 0.05em; opacity: 0.6;
+        margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 1px solid rgba(128, 128, 128, 0.25); }
+      /* display: list-item brings back the disclosure triangle, which Bootstrap 3 hides */
+      .ontology-panel summary, .ontologies-group > summary { display: list-item; cursor: pointer; }
+      .ontologies-group > summary { margin: 30px 0 15px; font-size: 18px; }
+      /* a long panel cut short, fading out, with a "Show all" link (cap_script) */
+      .capped > .panel-body { max-height: var(--cap, 420px); overflow: hidden; position: relative; }
+      .capped > .panel-body::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 60px;
+        background: linear-gradient(to bottom, transparent, var(--panel-bg, #fff)); pointer-events: none; }
+      .cap-toggle { display: none; padding: 4px 15px 12px; }
+      .capped > .cap-toggle, .uncapped > .cap-toggle { display: block; }
+    </style>
+{%- endmacro %}
+
+{% macro panel_script() -%}
+<script type="text/javascript">
+  // the button in an ontology's heading shows or hides its RDF source
+  document.querySelectorAll(".source-toggle").forEach(function(button) {
+    button.addEventListener("click", function() {
+      var source = this.closest(".ontology-panel").querySelector(".ontology-source");
+      source.hidden = !source.hidden;
+      this.classList.toggle("active", !source.hidden);
+      this.setAttribute("aria-expanded", String(!source.hidden));
+    });
+  });
+
+  // a link to an ontology in the folded group of headers opens the group first
+  (function() {
+    function reveal() {
+      var target = location.hash && document.getElementById(location.hash.slice(1));
+      if (!target) return;
+      for (var el = target.parentNode; el; el = el.parentNode) {
+        if (el.tagName == "DETAILS") el.open = true;
+      }
+      target.scrollIntoView();
+    }
+    window.addEventListener("hashchange", reveal);
+    reveal();
+  })();
+</script>
+{%- endmacro %}
+
+
+{# the panels matching `selector` cut short when long, with a link to show them in full;
+   on the home page (.home-grid rows), a panel alone in its column is cut level with the
+   column beside it #}
+{% macro cap_script(selector) -%}
+<script type="text/javascript">
+  (function() {
+    var panels = document.querySelectorAll({{ selector|tojson }});
+    panels.forEach(function(panel) {
+      // the fade ends in the panel's own background, whatever the theme
+      var bg = getComputedStyle(panel).backgroundColor;
+      if (bg && bg != "rgba(0, 0, 0, 0)") panel.style.setProperty("--panel-bg", bg);
+      var link = document.createElement("div");
+      link.className = "cap-toggle";
+      link.innerHTML = '<a href="#">Show all</a>';
+      panel.appendChild(link);
+      link.firstChild.addEventListener("click", function(e) {
+        e.preventDefault();
+        setCapped(panel, !panel.classList.contains("capped"));
+      });
+      panel.classList.add("capped");
+      // opening something inside (the Turtle source, a folded list) shows it in full
+      panel.addEventListener("toggle", function() { expand(panel); uneven(panel); }, true);
+      panel.querySelectorAll(".source-toggle").forEach(function(b) {
+        b.addEventListener("click", function() { expand(panel); });
+      });
+    });
+    // home page: a capped panel alone in its column takes the height of the column beside it
+    document.querySelectorAll(".home-grid").forEach(function(row) {
+      row.classList.add("measuring");
+      var cols = [].slice.call(row.children);
+      var heights = cols.map(function(c) { return c.getBoundingClientRect().height; });
+      cols.forEach(function(col, i) {
+        var own = col.querySelectorAll(":scope > .panel");
+        var extra = Math.max.apply(null, heights) - heights[i];
+        if (own.length == 1 && extra > 0) {
+          var body = own[0].querySelector(":scope > .panel-body");
+          own[0].style.setProperty("--cap", (body.clientHeight + extra) + "px");
+        }
+      });
+      row.classList.remove("measuring");
+    });
+    // no link for the panels short enough; those in a closed group are measured when it opens
+    function fit(panel) {
+      if (panel.classList.contains("uncapped") || !panel.offsetParent) return;
+      var body = panel.querySelector(":scope > .panel-body");
+      panel.classList.toggle("capped", body.scrollHeight > body.clientHeight + 1);
+    }
+    panels.forEach(fit);
+    document.querySelectorAll("details.ontologies-group").forEach(function(group) {
+      group.addEventListener("toggle", function() {
+        group.querySelectorAll(".capped, .ontology-panel:not(.uncapped)").forEach(function(p) {
+          if ([].indexOf.call(panels, p) >= 0) { p.classList.add("capped"); fit(p); }
+        });
+      });
+    });
+    function setCapped(panel, capped) {
+      panel.classList.toggle("capped", capped);
+      panel.classList.toggle("uncapped", !capped);
+      panel.querySelector(":scope > .cap-toggle a").textContent = capped ? "Show all" : "Show less";
+      uneven(panel);
+      if (capped) panel.scrollIntoView({block: "nearest"});
+    }
+    // home page: with a panel shown in full or a list opened, the others in its row keep their height
+    function uneven(panel) {
+      var row = panel.closest(".home-grid");
+      if (row) row.classList.toggle("uneven", !!row.querySelector(".uncapped, details[open]"));
+    }
+    function expand(panel) {
+      if (panel.classList.contains("capped")) setCapped(panel, false);
+    }
+    // a link to something inside a capped panel shows the panel in full
+    function reveal() {
+      var target = location.hash && document.getElementById(location.hash.slice(1));
+      var panel = target && target.closest(".capped");
+      if (panel && panel != target) { expand(panel); target.scrollIntoView(); }
+    }
+    window.addEventListener("hashchange", reveal);
+    reveal();
+  })();
+</script>
+{%- endmacro %}

@@ -1,0 +1,34 @@
+{# The small tree at the top of an entity page, in three rows: the entity's parents, the
+   entity (in bold), its children. Each is shown once (backlog #43). With no parents, the
+   top row is the kind's root (owl:Thing, rdf:Property...) linked to the kind's tree page.
+   Individuals pass their classes as parents and no children. A row longer than
+   `cap` + 5 shows its first `cap` entries and a "Show all" link. Styled by familytree.css.
+   One macro for the five entity pages (backlog #60). #}
+
+{% macro entity_link(e) -%}
+<a href="{{e.slug}}.html"{% if e.deprecated %} class="deprecated"{% endif %} title="{{e.title}}: '{{e.bestLabel()}}'{% if e.bestDescription() %} - {{e.bestDescription()|truncatewords(20)}}{% endif %}">{{e.title}}</a>
+{%- endmacro %}
+
+{% macro tree_row(entities, kind, cap) -%}
+{%- set capped = entities|length > cap + 5 %}{# not worth a click for a few more #}
+<ul class="ft-row ft-{{kind}}{% if entities|length > 1 %} ft-several{% endif %}">
+  {% for e in entities %}<li{% if capped and loop.index > cap %} class="ft-extra"{% endif %}>{{ entity_link(e) }}</li>{% endfor %}
+  {% if capped %}<li class="ft-more"><a href="#" onclick="this.closest('ul').classList.add('ft-open'); return false;">Show all {{entities|length}}</a></li>{% endif %}
+</ul>
+{%- endmacro %}
+
+{% macro family_tree(each, parents, children, root_label, root_page, cap=20) %}
+<div class="family-tree">
+  {% if parents %}
+    {{ tree_row(parents, "parents", cap) }}
+  {% else %}
+    <ul class="ft-row ft-parents"><li><a href="{{root_page}}">{{root_label}}</a></li></ul>
+  {% endif %}
+  <div class="ft-stem"></div>
+  <div class="ft-row ft-self"><a class="ft-this{% if each.deprecated %} deprecated{% endif %}" title="{{each.title}}: '{{each.bestLabel()}}'{% if each.bestDescription() %} - {{each.bestDescription()|truncatewords(20)}}{% endif %}">{{each.title}}</a></div>
+  {% if children %}
+    <div class="ft-stem"></div>
+    {{ tree_row(children, "children", cap) }}
+  {% endif %}
+</div>
+{% endmacro %}

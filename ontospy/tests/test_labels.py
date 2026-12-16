@@ -3,7 +3,8 @@
 """
 Unit tests for bestLabel() and bestDescription(): the preferred language first, then
 untagged values, then any language, with ties broken by sorting, so that the result
-doesn't change with PYTHONHASHSEED (#53)
+doesn't change with PYTHONHASHSEED (#53); regional variants of the preferred language
+(en-US for en) come right after it, before untagged values (backlog #63)
 
 Run like this:
 
@@ -31,6 +32,12 @@ DATA = """
 :OtherLanguages a owl:Class ; rdfs:label "Personne"@fr, "Persona"@it .
 :NoLabel a owl:Class .
 :Comments a owl:Class ; rdfs:comment "Zweiter"@de, "second", "first" .
+:Regional a owl:Class ; rdfs:label "special purpose vehicle"@en-US, "fonds commun de placement"@fr-FR .
+:RegionalOverUntagged a owl:Class ; rdfs:label "Colour"@en-GB, "Color" .
+:TwoRegions a owl:Class ; rdfs:label "meters"@en-US, "metres"@en-GB, "metri"@it .
+:ExactOverRegional a owl:Class ; rdfs:label "Sidewalk"@en-US, "Footpath"@en .
+:PlainEnglish a owl:Class ; rdfs:label "Zebra"@en, "Aardvark"@fr .
+:RegionalComments a owl:Class ; rdfs:comment "Une entité"@fr, "An entity"@en-US .
 """
 
 EXPECTED_LABELS = {
@@ -40,6 +47,12 @@ EXPECTED_LABELS = {
 	"l:OtherLanguages": "Persona",
 	"l:NoLabel": "NoLabel",
 	"l:Comments": "Comments",
+	"l:Regional": "special purpose vehicle",
+	"l:RegionalOverUntagged": "Colour",
+	"l:TwoRegions": "metres",
+	"l:ExactOverRegional": "Footpath",
+	"l:PlainEnglish": "Zebra",
+	"l:RegionalComments": "RegionalComments",
 }
 
 
@@ -62,6 +75,20 @@ def test_label_preferred_language():
 	assert str(c.bestLabel(prefLanguage="it")) == "Persona"
 
 
+def test_label_regional_preferred_language():
+	"""A preferred language with a region (en-US) takes a plain en label next, and tags
+	are compared ignoring case (backlog #63)"""
+	g = load(DATA)
+	c = g.get_class(uri="http://example.org/l#PlainEnglish")
+	assert str(c.bestLabel(prefLanguage="en-US")) == "Zebra"
+	c = g.get_class(uri="http://example.org/l#Regional")
+	assert str(c.bestLabel(prefLanguage="EN-us")) == "special purpose vehicle"
+	c = g.get_class(uri="http://example.org/l#ExactOverRegional")
+	assert str(c.bestLabel(prefLanguage="en-US")) == "Sidewalk"
+	c = g.get_class(uri="http://example.org/l#TwoRegions")
+	assert str(c.bestLabel(prefLanguage="en-US")) == "meters"
+
+
 def test_label_no_qname():
 	g = load(DATA)
 	c = g.get_class(uri="http://example.org/l#NoLabel")
@@ -73,6 +100,13 @@ def test_description_order():
 	g = load(DATA)
 	c = g.get_class(uri="http://example.org/l#Comments")
 	assert str(c.bestDescription()) == "first - second"
+
+
+def test_description_regional():
+	"""An en-US comment is preferred to a French one (backlog #63)"""
+	g = load(DATA)
+	c = g.get_class(uri="http://example.org/l#RegionalComments")
+	assert str(c.bestDescription()) == "An entity"
 
 
 SCRIPT = """

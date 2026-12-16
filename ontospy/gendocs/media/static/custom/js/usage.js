@@ -13,7 +13,11 @@
       return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c];
     });
   };
+  // pages of deprecated entities, struck through (backlog #61)
+  var deprecated = {};
+  (data.deprecated || []).forEach(function(page) { deprecated[page] = true; });
   var link = function(page, title, qname, css) {
+    if (deprecated[page]) css += " deprecated";
     return '<a title="' + escape(qname) + '" href="' + escape(page) + '.html" class="' + css + '">' +
       escape(title) + '</a>';
   };

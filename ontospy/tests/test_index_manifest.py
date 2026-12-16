@@ -37,6 +37,14 @@ NO_TITLE_TTL = '''
 <http://example.org/n/b#B> a owl:Class .
 '''
 
+REGIONAL_TTL = '''
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+<http://example.org/r> a owl:Ontology ;
+    dcterms:title "Business Entities"@en-US, "Geschäftseinheiten"@de .
+<http://example.org/r#A> a owl:Class .
+'''
+
 
 def build(tmp_path, ttl, **kwargs):
     src = tmp_path / "src.ttl"
@@ -49,6 +57,11 @@ def test_from_header(tmp_path):
     assert m["title"] == "Terms title"
     assert m["description"] == "Terms description"
     assert m["version"] == "1.2"
+
+
+def test_title_regional_language(tmp_path):
+    """A title tagged en-US is chosen for default_lang en over one in German (backlog #63)"""
+    assert build(tmp_path, REGIONAL_TTL)["title"] == "Business Entities"
 
 
 def test_arguments_win(tmp_path):

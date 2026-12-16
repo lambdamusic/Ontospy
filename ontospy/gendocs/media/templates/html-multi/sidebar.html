@@ -28,6 +28,11 @@
           </li>
         {% endif %}
 
+        {% if ontospy_graph.all_shapes %}
+          <li class="-second-level sidebar-section" id="sd_shapes" data-section="shapes"><a {% if thispage == "shapes" %}class="active" {% endif %}href="entities-tree-shapes.html">Shapes ({{ontospy_graph.all_shapes|length}})</a>
+          </li>
+        {% endif %}
+
         {% if ontospy_graph.all_individuals %}
           <li class="-second-level sidebar-section" id="sd_individuals" data-section="individuals"><a {% if thispage == "individuals" %}class="active" {% endif %}href="entities-tree-individuals.html">Individuals ({{ontospy_graph.all_individuals|length}})</a>
           </li>
@@ -41,12 +46,15 @@
 <script src="sidebar.js"></script>
 <script type="text/javascript">
   // build the entries of each section from SIDEBAR (sidebar.js): [id, title, page, qname],
-  // the qname left out when it is the title; the entry of this page is highlighted
+  // the qname left out when it is the title; the entry of this page is highlighted, and
+  // deprecated entities (SIDEBAR.deprecated, their ids) are struck through
   (function() {
     var data = window.SIDEBAR;
     var list = document.getElementById("sidebar-list");
     if (!data || !list) return;
     var thispage = list.getAttribute("data-thispage");
+    var deprecated = {};
+    (data.deprecated || []).forEach(function(id) { deprecated[id] = true; });
     var escape = function(s) {
       return String(s).replace(/[&<>"']/g, function(c) {
         return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c];
@@ -56,8 +64,9 @@
       var items = data[header.getAttribute("data-section")] || [];
       var html = items.map(function(e) {
         var active = (e[3] || e[1]) === thispage;
+        var cls = (active ? "active " : "") + (deprecated[e[0]] ? "deprecated" : "");
         return '<li class="second-level" style="line-height: 20px;" id="sd_' + e[0] + '">' +
-          '<a ' + (active ? 'class="active" ' : '') + 'href="' + e[2] + '.html">' + escape(e[1]) + '</a></li>';
+          '<a ' + (cls.trim() ? 'class="' + cls.trim() + '" ' : '') + 'href="' + e[2] + '.html">' + escape(e[1]) + '</a></li>';
       }).join("");
       header.insertAdjacentHTML("afterend", html);
     });

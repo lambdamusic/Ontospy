@@ -7,7 +7,7 @@
 ## Shape {{each.title}}
 
 #### URI
-{{each.uri}}
+{% if each.is_Bnode %}*A blank node: this shape has no URI.*{% else %}{{each.uri}}{% endif %}
 
 {% if each.bestDescription() %}
 #### Description

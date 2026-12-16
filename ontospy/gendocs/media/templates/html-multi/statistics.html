@@ -1,57 +1,30 @@
 {% extends "html-multi/base.html" %}
+{% from "html-multi/ontology_macros.html" import ontologies_list, panel_styles, panel_script, summary_table %}
+
+{# The Statistics page: the number of triples, the entities by type, and the entity
+   density chart (backlog #62; it was the home page in 2.8, and the Overview briefly). #}
 
 
 {% block navbar %}
-
     {% set thispage="statistics" %}
-
     {% include "html-multi/navbar.html" %}
-
-    
-
 {% endblock navbar %}
 
 
 {% block sidebar %}
-
     {% set thispage="statistics" %}
-        {% include "html-multi/sidebar.html" %}
-    
-
+    {% include "html-multi/sidebar.html" %}
 {% endblock sidebar %}
 
 
 {% block bodycontent %}
 
-
-
     {% set thispage="statistics" %}
-        {% include "html-multi/breadcrumbs.html" %}
-    
+    {% include "html-multi/breadcrumbs.html" %}
 
-
-
-
-        <div class="page-header">
-
-            <h3>Statistics
-{#            <small><a href="#menu-toggle" class="btn btn-default btn-xs" id="menu-toggle">Toggle Menu</a></small>#}
-            </h3>
-
-        </div>
-
-{% if  0 %}
-        <div class="row">
-            <div class="container">
-            <div class="col-md-12">
-                {% include "onto_header.html" %}
-                <hr>
-            </div>
-            </div>
-
-        </div>
-{% endif %}
-
+    <div class="page-header">
+      <h3>Statistics</h3>
+    </div>
 
       {# the number of triples, then the entities by type; the two panels have the same height #}
       <style>
@@ -93,219 +66,17 @@
 
       </div>
 
+    {% set chart_panels = ["bubble"] %}
+    {% include "html-multi/entity_charts.html" %}
 
-      {# the hierarchy and the density of classes, properties and concepts, drawn as in the
-         D3 vizs (shared/js_d3_charts.html); a click on an entity opens a drawer with its
-         basics and a link to its page #}
-      {% if CHARTS %}
-      {% for chart, title in [("pack", "Entity Hierarchy"), ("bubble", "Entity Density")] %}
-      <div class="row"><div class="col-md-12">
-        <div class="panel panel-default">
-          <div class="panel-heading">
-            <div class="btn-group btn-group-xs pull-right chart-switch" role="group" data-chart="{{chart}}">
-              {% for key, label in CHARTS %}
-              <button type="button" class="btn btn-default" data-entities="{{key}}">{{label}}</button>
-              {% endfor %}
-            </div>
-            <h3 class="panel-title">{{title}}</h3>
-          </div>
-          <div class="panel-body">
-            <p class="text-muted chart-hint">
-              {% if chart == "pack" %}
-              The hierarchy as nested circles. Click a circle to zoom into it, click the circle in focus (or one with nothing inside) to see its details, click outside the circles to zoom out.
-              {% else %}
-              A circle per entity, sized by its number of direct sub-entities and coloured by its parent: where the hierarchy is bushiest. Click a circle to see its details.
-              {% endif %}
-            </p>
-            {% for key, label in CHARTS %}
-            <div class="entity-chart" id="chart-{{chart}}-{{key}}" style="display: none;"></div>
-            {% endfor %}
-          </div>
-        </div>
-      </div></div>
-      {% endfor %}
-      {% endif %}
+    <div class="container margin50"></div>
 
-
-      <div id="entity-drawer" aria-hidden="true">
-        <button type="button" class="close" id="entity-drawer-close" title="Close (ESC)">&times;</button>
-        <div id="entity-drawer-contents"></div>
-      </div>
-
-
-
-
-    <div class="container margin50">
-
-
-    </div> <!-- /container -->
-
-
-  {% endblock bodycontent %}
-
-
-
+{% endblock bodycontent %}
 
 
 {% block extrajs %}
-
-
-{% if CHARTS %}
-
-<style type="text/css">
-  .entity-chart svg {
-    display: block;
-    margin: 0 auto;
-    max-height: 85vh;
-  }
-  #entity-drawer {
-    position: fixed;
-    top: 50px;
-    right: 0;
-    bottom: 0;
-    width: 380px;
-    max-width: 100%;
-    z-index: 1040;
-    overflow-y: auto;
-    padding: 20px;
-    background: white;
-    border-left: 1px solid #ddd;
-    box-shadow: -4px 0 12px rgba(0, 0, 0, 0.12);
-    transform: translateX(105%);
-    visibility: hidden;
-    transition: transform 0.2s ease, visibility 0.2s;
-  }
-  #entity-drawer.open {
-    transform: none;
-    visibility: visible;
-  }
-  #entity-drawer h4 {
-    margin-top: 4px;
-    word-break: break-word;
-  }
-  #entity-drawer dt {
-    margin-top: 10px;
-  }
-</style>
-
-<script src="{{STATIC_URL}}libs/d3-v7/d3.v7.min.js"></script>
-{% include "shared/js_d3_helpers.html" %}
-{% include "shared/js_d3_charts.html" %}
-
-<script type="text/javascript">
-
-  (function() {
-    var data = {{CHARTS_DATA|safe}};
-    var info = {{ENTITY_INFO|safe}};
-    var kinds = {
-      classes: {name: "Class", parents: "Subclass of", children: "subclasses"},
-      properties: {name: "Property", parents: "Subproperty of", children: "subproperties"},
-      concepts: {name: "Concept", parents: "Broader", children: "narrower concepts"}
-    };
-
-    // THE DRAWER: the basics of an entity, with links to its page and to related entities
-    var drawer = document.getElementById("entity-drawer");
-    var contents = document.getElementById("entity-drawer-contents");
-
-    function entityLink(kind, id, name) {
-      if (id != null && info[kind][id]) {
-        return "<a href='#' data-kind='" + kind + "' data-id='" + id + "'>" + escapeHtml(name || info[kind][id][0]) + "</a>";
-      }
-      return escapeHtml(name);
-    }
-
-    function showEntity(kind, id) {
-      var e = info[kind][id];
-      if (!e) {
-        return;
-      }
-      var k = kinds[kind];
-      var html = "<small class='text-muted'>" + k.name + "</small>" +
-        "<h4>" + escapeHtml(e[0]) + "</h4>" +
-        (e[1] != e[0] ? "<p><code>" + escapeHtml(e[1]) + "</code></p>" : "") +
-        (e[3] ? "<p>" + escapeHtml(e[3]) + "</p>" : "<p class='text-muted'>No description.</p>") +
-        "<dl>";
-      if (e[4].length) {
-        html += "<dt>" + k.parents + "</dt><dd>" +
-          e[4].map(function(p) { return entityLink(kind, p); }).join(", ") + "</dd>";
-      }
-      if (kind == "properties") {
-        [["Domain", e[6]], ["Range", e[7]]].forEach(function(row) {
-          if (row[1].length) {
-            html += "<dt>" + row[0] + "</dt><dd>" +
-              row[1].map(function(c) { return entityLink("classes", c[0], c[1]); }).join(", ") + "</dd>";
-          }
-        });
-      }
-      html += "<dt>Direct " + k.children + "</dt><dd>" + e[5] + "</dd></dl>" +
-        "<p style='margin-top: 20px;'><a class='btn btn-primary btn-sm' href='" + e[2] + ".html'>Open the " + k.name.toLowerCase() + " page &rarr;</a></p>";
-      contents.innerHTML = html;
-      contents.querySelectorAll("a[data-id]").forEach(function(a) {
-        a.addEventListener("click", function(event) {
-          event.preventDefault();
-          showEntity(this.getAttribute("data-kind"), this.getAttribute("data-id"));
-        });
-      });
-      drawer.classList.add("open");
-      drawer.setAttribute("aria-hidden", "false");
-    }
-
-    function hideDrawer() {
-      drawer.classList.remove("open");
-      drawer.setAttribute("aria-hidden", "true");
-    }
-
-    document.getElementById("entity-drawer-close").addEventListener("click", hideDrawer);
-    document.addEventListener("keydown", function(event) {
-      if (event.key == "Escape") {
-        hideDrawer();
-      }
-    });
-
-    // THE CHARTS: each panel shows one kind of entity at a time; a chart is drawn when
-    // first shown, since its labels are measured and so must be visible
-    var drawn = {};
-
-    function show(chart, kind) {
-      document.querySelectorAll(".chart-switch[data-chart='" + chart + "'] button").forEach(function(button) {
-        button.classList.toggle("active", button.getAttribute("data-entities") == kind);
-      });
-      document.querySelectorAll("[id^='chart-" + chart + "-']").forEach(function(div) {
-        div.style.display = div.id == "chart-" + chart + "-" + kind ? "" : "none";
-      });
-      var id = "chart-" + chart + "-" + kind;
-      if (!drawn[id]) {
-        drawn[id] = true;
-        var onSelect = function(objid) { showEntity(kind, objid); };
-        if (chart == "bubble") {
-          drawBubbleChart("#" + id, data[kind].bubble, onSelect);
-        } else if (data[kind].pack) {
-          drawPackChart("#" + id, data[kind].pack, onSelect);
-        } else {
-          // too many circles to draw (MAX_PACK_NODES in viz_html_multi.py)
-          document.getElementById(id).innerHTML = "<p class='text-muted chart-too-big'><i>" +
-            "This hierarchy is too large to draw here: " + data[kind].pack_nodes.toLocaleString("en") +
-            " circles, as an entity with several parents appears under each of them. " +
-            "See the <a href='entities-tree-" + kind + ".html'>tree page</a>, or the density chart below.</i></p>";
-        }
-      }
-    }
-
-    document.querySelectorAll(".chart-switch").forEach(function(group) {
-      var chart = group.getAttribute("data-chart");
-      group.querySelectorAll("button").forEach(function(button) {
-        button.addEventListener("click", function() { show(chart, this.getAttribute("data-entities")); });
-      });
-      show(chart, group.querySelector("button").getAttribute("data-entities"));
-    });
-  })();
-
-</script>
-
-{% endif %}
-
-
-
+{% set charts_part = "script" %}
+{% include "html-multi/entity_charts.html" %}
 
 <script type="text/javascript">
 
@@ -390,7 +161,5 @@
 
 
 </script>
-
-
 
 {% endblock extrajs %}

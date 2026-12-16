@@ -1,0 +1,287 @@
+{# The hierarchy and density charts of html-multi, drawn as in the D3 vizs
+   (shared/js_d3_charts.html): a panel per chart, each showing one kind of entity at a
+   time; a click on an entity opens a drawer with its basics and a link to its page;
+   the drawer's links to other entities move the charts to them (backlog #68).
+   The landing page shows the hierarchy (pack), the Statistics page the density (bubble).
+
+   Usage, with CHARTS, CHARTS_DATA and ENTITY_INFO in the context (viz_html_multi.py):
+     {% set chart_panels = ["pack"] %}{% include "html-multi/entity_charts.html" %}
+   in the body, and in the extrajs block:
+     {% set charts_part = "script" %}{% include "html-multi/entity_charts.html" %} #}
+
+{% if CHARTS %}
+{% if charts_part != "script" %}
+
+      {% for chart, title in [("pack", "Entity Hierarchy"), ("bubble", "Entity Density")] if chart in chart_panels %}
+      <div class="row"><div class="col-md-12">
+        <div class="panel panel-default">
+          <div class="panel-heading">
+            <div class="btn-group btn-group-xs pull-right chart-switch" role="group" data-chart="{{chart}}">
+              {% for key, label in CHARTS %}
+              <button type="button" class="btn btn-default" data-entities="{{key}}">{{label}}</button>
+              {% endfor %}
+            </div>
+            <h3 class="panel-title">{{title}}</h3>
+          </div>
+          <div class="panel-body">
+            <p class="text-muted chart-hint">
+              {% if chart == "pack" %}
+              The hierarchy as nested circles. Click a circle to zoom into it, click the circle in focus (or one with nothing inside) to see its details, click outside the circles to zoom out.
+              {% else %}
+              A circle per entity, sized by its number of direct sub-entities and coloured by its parent: where the hierarchy is bushiest. Click a circle to see its details.
+              {% endif %}
+            </p>
+            {% for key, label in CHARTS %}
+            <div class="entity-chart" id="chart-{{chart}}-{{key}}" style="display: none;"></div>
+            {% endfor %}
+          </div>
+        </div>
+      </div></div>
+      {% endfor %}
+
+      <div id="entity-drawer" aria-hidden="true">
+        <button type="button" class="btn btn-default btn-xs pull-right" id="entity-drawer-close" title="Close (Escape key)">Esc &times;</button>
+        <div id="entity-drawer-contents"></div>
+      </div>
+
+{% else %}
+
+<style type="text/css">
+  .entity-chart svg {
+    display: block;
+    margin: 0 auto;
+    max-height: 85vh;
+  }
+  #entity-drawer {
+    position: fixed;
+    top: 50px;
+    right: 0;
+    bottom: 0;
+    width: 380px;
+    max-width: 100%;
+    z-index: 1040;
+    overflow-y: auto;
+    padding: 20px;
+    background: white;  /* the page's own, set below: dark themes have light text */
+    border-left: 1px solid rgba(128, 128, 128, 0.3);
+    box-shadow: -4px 0 12px rgba(0, 0, 0, 0.12);
+    transform: translateX(105%);
+    visibility: hidden;
+    transition: transform 0.2s ease, visibility 0.2s;
+  }
+  #entity-drawer.open {
+    transform: none;
+    visibility: visible;
+  }
+  #entity-drawer h4 {
+    margin-top: 4px;
+    word-break: break-word;
+  }
+  #entity-drawer dt {
+    margin-top: 10px;
+  }
+  #entity-drawer dd ul {
+    margin-bottom: 0;
+  }
+  #entity-drawer .entity-uri code {
+    word-break: break-all;
+  }
+  #entity-drawer .description {
+    white-space: pre-line;  /* the description's own line breaks */
+  }
+</style>
+
+<script src="{{STATIC_URL}}libs/d3-v7/d3.v7.min.js"></script>
+{% include "shared/js_d3_helpers.html" %}
+{% include "shared/js_d3_charts.html" %}
+
+<script type="text/javascript">
+
+  (function() {
+    var data = {{CHARTS_DATA|safe}};
+    var info = {{ENTITY_INFO|safe}};
+    var kinds = {
+      classes: {name: "Class", parents: "Superclasses", children: "Subclasses"},
+      properties: {name: "Property", parents: "Superproperties", children: "Subproperties"},
+      concepts: {name: "Concept", parents: "Broader", children: "Narrower"}
+    };
+
+    // THE DRAWER: the basics of an entity, with links to its page and to related entities
+    var drawer = document.getElementById("entity-drawer");
+    var contents = document.getElementById("entity-drawer-contents");
+    var pageBackground = getComputedStyle(document.body).backgroundColor;
+    if (pageBackground && pageBackground != "transparent" && pageBackground != "rgba(0, 0, 0, 0)") {
+      drawer.style.background = pageBackground;
+    }
+
+    // deprecated entities aren't in the charts, but the drawer can link to them, struck
+    // through as on the other pages
+    var deprecated = {};
+    info.deprecated.forEach(function(id) { deprecated[id] = true; });
+
+    function entityLink(kind, id, name) {
+      if (id != null && info[kind][id]) {
+        return "<a href='#' data-kind='" + kind + "' data-id='" + id + "'" +
+          (deprecated[id] ? " class='deprecated'" : "") + ">" + escapeHtml(name || info[kind][id][0]) + "</a>";
+      }
+      return escapeHtml(name);
+    }
+
+    // a list of links, one per line, the first 10 shown, the rest behind a "N more" link
+    var SHOWN = 10;
+    function linkList(links) {
+      var items = links.map(function(link, i) {
+        return "<li" + (i >= SHOWN ? " hidden" : "") + ">" + link + "</li>";
+      });
+      if (links.length > SHOWN) {
+        items.push("<li><a href='#' class='show-more text-muted'>and " + (links.length - SHOWN) + " more</a></li>");
+      }
+      return "<ul class='list-unstyled'>" + items.join("") + "</ul>";
+    }
+
+    // the entity's URI: written in full only when its qname doesn't expand to it
+    function entityUri(e) {
+      if (e[6]) return e[6];
+      var i = e[1].lastIndexOf(":");
+      return info.namespaces[e[1].slice(0, i)] + e[1].slice(i + 1);
+    }
+
+    function showEntity(kind, id) {
+      var e = info[kind][id];
+      if (!e) {
+        return;
+      }
+      var k = kinds[kind];
+      var uri = entityUri(e);
+      var label = e[7] === 1 ? e[1].slice(e[1].lastIndexOf(":") + 1) : e[7];
+      var html = "<small class='text-muted'>" + k.name + "</small>" +
+        (deprecated[id] ? " <span class='label label-default'>deprecated</span>" : "") +
+        "<h4>" + escapeHtml(e[0]) + "</h4>" +
+        (e[1] != e[0] ? "<p><code>" + escapeHtml(e[1]) + "</code></p>" : "") +
+        "<dl>" +
+        "<dt>URI</dt><dd class='entity-uri'><a href='" + escapeHtml(uri) + "' class='code-link' target='_blank' rel='noopener'><code>" + escapeHtml(uri) + "</code></a></dd>" +
+        "<dt>Label</dt><dd>" + (label ? escapeHtml(label) : "<span class='text-muted'>None</span>") + "</dd>";
+      html += "<dt>Description</dt><dd>" +
+        (e[3] ? "<span class='description'>" + escapeHtml(e[3]) + "</span>" : "<span class='text-muted'>None</span>") + "</dd>";
+      // the parents; a top class's is owl:Thing, a link that zooms the hierarchy out
+      if (e[4].length) {
+        html += "<dt>" + k.parents + " (" + e[4].length + ")</dt><dd>" +
+          linkList(e[4].map(function(p) { return entityLink(kind, p); })) + "</dd>";
+      } else if (kind == "classes") {
+        html += "<dt>" + k.parents + " (1)</dt><dd><a href='#' class='zoom-out'>owl:Thing</a></dd>";
+      } else {
+        html += "<dt>" + k.parents + " (0)</dt><dd><span class='text-muted'>None</span></dd>";
+      }
+      if (kind == "properties") {
+        [["Domain", e[8]], ["Range", e[9]]].forEach(function(row) {
+          if (row[1].length) {
+            html += "<dt>" + row[0] + "</dt><dd>" +
+              linkList(row[1].map(function(c) { return entityLink("classes", c[0], c[1]); })) + "</dd>";
+          }
+        });
+      }
+      html += "<dt>" + k.children + " (" + e[5].length + ")</dt><dd>" +
+        (e[5].length ? linkList(e[5].map(function(c) { return entityLink(kind, c); })) : "<span class='text-muted'>None</span>") + "</dd>";
+      html += "</dl>" +
+        "<p style='margin-top: 20px;'><a class='btn btn-primary btn-sm' href='" + e[2] + ".html' target='_blank' rel='noopener'>Open the " + k.name.toLowerCase() + " page &rarr;</a></p>";
+      contents.innerHTML = html;
+      drawer.scrollTop = 0;
+      // a related entity: shown in the drawer, and in the charts
+      contents.querySelectorAll("a[data-id]").forEach(function(a) {
+        a.addEventListener("click", function(event) {
+          event.preventDefault();
+          var kind = this.getAttribute("data-kind"), id = this.getAttribute("data-id");
+          showEntity(kind, id);
+          focusCharts(kind, id);
+        });
+      });
+      contents.querySelectorAll(".show-more").forEach(function(a) {
+        a.addEventListener("click", function(event) {
+          event.preventDefault();
+          var item = this.parentNode;
+          item.parentNode.querySelectorAll("li[hidden]").forEach(function(li) { li.hidden = false; });
+          item.remove();
+        });
+      });
+      contents.querySelectorAll(".zoom-out").forEach(function(a) {
+        a.addEventListener("click", function(event) {
+          event.preventDefault();
+          focusCharts(kind, null);
+        });
+      });
+      drawer.classList.add("open");
+      drawer.setAttribute("aria-hidden", "false");
+    }
+
+    function hideDrawer() {
+      drawer.classList.remove("open");
+      drawer.setAttribute("aria-hidden", "true");
+    }
+
+    document.getElementById("entity-drawer-close").addEventListener("click", hideDrawer);
+    document.addEventListener("keydown", function(event) {
+      if (event.key == "Escape") {
+        hideDrawer();
+      }
+    });
+
+    // THE CHARTS: each panel shows one kind of entity at a time; a chart is drawn when
+    // first shown, since its labels are measured and so must be visible
+    var drawn = {};  // chart id: what drawBubbleChart / drawPackChart return, or null
+
+    function show(chart, kind) {
+      document.querySelectorAll(".chart-switch[data-chart='" + chart + "'] button").forEach(function(button) {
+        button.classList.toggle("active", button.getAttribute("data-entities") == kind);
+      });
+      document.querySelectorAll("[id^='chart-" + chart + "-']").forEach(function(div) {
+        div.style.display = div.id == "chart-" + chart + "-" + kind ? "" : "none";
+      });
+      var id = "chart-" + chart + "-" + kind;
+      if (!(id in drawn)) {
+        drawn[id] = null;
+        // a click on a circle: the entity in the drawer, its circle marked
+        var onSelect = function(objid) {
+          showEntity(kind, objid);
+          if (drawn[id]) drawn[id].select(objid);
+        };
+        if (chart == "bubble") {
+          drawn[id] = drawBubbleChart("#" + id, data[kind].bubble, onSelect);
+        } else if (data[kind].pack) {
+          drawn[id] = drawPackChart("#" + id, data[kind].pack, onSelect);
+        } else {
+          // too many circles to draw (MAX_PACK_NODES in viz_html_multi.py)
+          document.getElementById(id).innerHTML = "<p class='text-muted chart-too-big'><i>" +
+            "This hierarchy is too large to draw here: " + data[kind].pack_nodes.toLocaleString("en") +
+            " circles, as an entity with several parents appears under each of them. " +
+            "See the <a href='entities-tree-" + kind + ".html'>tree page</a>, or the density chart on the <a href='statistics.html'>Statistics</a> page.</i></p>";
+        }
+      }
+    }
+
+    // a link in the drawer moves the charts to that entity: a chart showing another kind
+    // switches to its kind, the pack zooms to it (or to its parent, for a leaf), the
+    // bubble chart marks it; scrolled into view if need be (backlog #68)
+    function focusCharts(kind, objid) {
+      document.querySelectorAll(".chart-switch").forEach(function(group) {
+        var chart = group.getAttribute("data-chart");
+        if (!group.querySelector("button[data-entities='" + kind + "']")) return;
+        show(chart, kind);
+        var handle = drawn["chart-" + chart + "-" + kind];
+        var el = handle && handle.select(objid, true);
+        if (el) el.scrollIntoView({block: "nearest", behavior: "smooth"});
+      });
+    }
+
+    document.querySelectorAll(".chart-switch").forEach(function(group) {
+      var chart = group.getAttribute("data-chart");
+      group.querySelectorAll("button").forEach(function(button) {
+        button.addEventListener("click", function() { show(chart, this.getAttribute("data-entities")); });
+      });
+      show(chart, group.querySelector("button").getAttribute("data-entities"));
+    });
+  })();
+
+</script>
+
+{% endif %}
+{% endif %}

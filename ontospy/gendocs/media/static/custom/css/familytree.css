@@ -1,118 +1,66 @@
+/* The small tree at the top of an entity page (html-multi/browser/family_tree.html):
+   three centred rows (parents, the entity, children) that wrap within the page,
+   joined by a stem; a row of several boxes sits on a rail (backlog #43) */
 
-/*CSS FOR FAMILY TREE   http://thecodeplayer.com/experiment/css3-family-tree/2 */
-
-
-
-
-.tree-container {
-    width: 3000px;
-    overflow-x: auto;
-    white-space: nowrap;
+.family-tree {
+  --ft-line: rgba(128, 128, 128, 0.45);  /* grey on light and dark themes */
+  --ft-line-strong: rgba(128, 128, 128, 0.9);
+  margin: 10px 0 30px;
+  text-align: center;
 }
 
-.tree {
-  width: 3000em;
-  margin: 10px 0px 30px -20px;
+.family-tree .ft-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 10px;
+  max-width: 100%;
+  margin: 0;
   padding: 0;
-  display: inline-block;}
-
-.tree ul {
-	padding-top: 20px; position: relative;
-
-	transition: all 0.5s;
-	-webkit-transition: all 0.5s;
-	-moz-transition: all 0.5s;
+  list-style: none;
+  vertical-align: top;
 }
 
-.tree li {
-	float: left; text-align: center;
-	list-style-type: none;
-	position: relative;
-	padding: 20px 5px 0 5px;
+/* the rail: under the parents, over the children */
+.family-tree .ft-parents.ft-several { border-bottom: 1px solid var(--ft-line); padding-bottom: 10px; }
+.family-tree .ft-children.ft-several { border-top: 1px solid var(--ft-line); padding-top: 10px; }
 
-	transition: all 0.5s;
-	-webkit-transition: all 0.5s;
-	-moz-transition: all 0.5s;
+.family-tree .ft-stem {
+  width: 0;
+  height: 18px;
+  margin: 0 auto;
+  border-left: 1px solid var(--ft-line);
 }
 
-/*We will use ::before and ::after to draw the connectors*/
+.family-tree .ft-self { display: flex; justify-content: center; }
 
-.tree li::before, .tree li::after{
-	content: '';
-	position: absolute; top: 0; right: 50%;
-	border-top: 1px solid #ccc;
-	width: 50%; height: 20px;
-}
-.tree li::after{
-	right: auto; left: 50%;
-	border-left: 1px solid #ccc;
-}
-
-/*We need to remove left-right connectors from elements without
-any siblings*/
-.tree li:only-child::after, .tree li:only-child::before {
-	display: none;
-}
-
-/*Remove space from the top of single children*/
-.tree li:only-child{ padding-top: 0;}
-
-/*Remove left connector from first child and
-right connector from last child*/
-.tree li:first-child::before, .tree li:last-child::after{
-	border: 0 none;
-}
-/*Adding back the vertical connector to the last nodes*/
-.tree li:last-child::before{
-	border-right: 1px solid #ccc;
-	border-radius: 0 5px 0 0;
-	-webkit-border-radius: 0 5px 0 0;
-	-moz-border-radius: 0 5px 0 0;
-}
-.tree li:first-child::after{
-	border-radius: 5px 0 0 0;
-	-webkit-border-radius: 5px 0 0 0;
-	-moz-border-radius: 5px 0 0 0;
+.family-tree a {
+  display: inline-block;
+  max-width: 250px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: top;
+  border: 1px solid var(--ft-line);
+  border-radius: 5px;
+  padding: 5px 10px;
+  text-decoration: none;
+  color: inherit;
+  opacity: 0.8;
+  font-family: arial, verdana, tahoma;
+  font-size: 11px;
+  transition: all 0.3s;
 }
 
-/*Time to add downward connectors from parents*/
-.tree ul ul::before{
-	content: '';
-	position: absolute; top: 0; left: 50%;
-	border-left: 1px solid #ccc;
-	width: 0; height: 20px;
+.family-tree a.ft-this { font-weight: bold; opacity: 1; border-color: var(--ft-line-strong); }
+.family-tree a.deprecated { opacity: 0.5; }  /* greyed out, as elsewhere (backlog #61) */
+
+.family-tree a[href]:hover, .family-tree a[href]:focus {
+  background: #c8e4f8; color: #000; opacity: 1; border-color: #94a0b4;
 }
 
-.tree li a {
-	border: 1px solid #ccc;
-	padding: 5px 10px;
-	text-decoration: none;
-	color: #666;
-	font-family: arial, verdana, tahoma;
-	font-size: 11px;
-	display: inline-block;
-
-	border-radius: 5px;
-	-webkit-border-radius: 5px;
-	-moz-border-radius: 5px;
-
-	transition: all 0.5s;
-	-webkit-transition: all 0.5s;
-	-moz-transition: all 0.5s;
-}
-
-/*Time for some hover effects*/
-/*We will apply the hover effect the the lineage of the element also*/
-.tree li a:hover, .tree li a:hover+ul li a {
-	background: #c8e4f8; color: #000; border: 1px solid #94a0b4;
-}
-/*Connector styles on hover*/
-.tree li a:hover+ul li::after,
-.tree li a:hover+ul li::before,
-.tree li a:hover+ul::before,
-.tree li a:hover+ul ul::before{
-	border-color:  #94a0b4;
-}
-
-/*Thats all. I hope you enjoyed it.
-Thanks :)*/
+/* a long row: its first entries, then "Show all" */
+.family-tree .ft-extra { display: none; }
+.family-tree .ft-open .ft-extra { display: list-item; }
+.family-tree .ft-open .ft-more { display: none; }
+.family-tree .ft-more a { border-style: dashed; }

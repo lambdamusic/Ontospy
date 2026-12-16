@@ -8,6 +8,8 @@ import collections
 
 import rdflib
 
+from ..core.utils import languageRank
+
 DCTERMS = rdflib.namespace.DCTERMS
 DC = rdflib.namespace.DC
 
@@ -16,18 +18,14 @@ DESCRIPTION_PREDICATES = (DCTERMS.description, DC.description)
 
 
 def best_literal(graph, subject, predicate, default_lang):
-    """The subject's literal for predicate in default_lang, else one without a language,
-    else the first in sorted order; or None."""
-    values = sorted((v for v in graph.objects(subject, predicate) if isinstance(v, rdflib.Literal)),
-                    key=lambda v: (v.language or "", str(v)))
-    for lang in (default_lang, None):
-        for v in values:
-            if v.language == lang and str(v).strip():
-                return str(v).strip()
-    for v in values:
-        if str(v).strip():
-            return str(v).strip()
-    return None
+    """The subject's literal for predicate in default_lang, else in a regional variant of
+    it (en-US for en), else one without a language, else the first in sorted order; or
+    None (see `languageRank`)."""
+    values = sorted((v for v in graph.objects(subject, predicate)
+                     if isinstance(v, rdflib.Literal) and str(v).strip()),
+                    key=lambda v: (languageRank(v.language, default_lang),
+                                   (v.language or "").lower(), str(v)))
+    return str(values[0]).strip() if values else None
 
 
 def header_value(headers, graph, predicates, fallback, default_lang):

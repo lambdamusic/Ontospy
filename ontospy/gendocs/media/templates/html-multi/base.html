@@ -40,7 +40,13 @@
 <style type="text/css">
 
   .lead-plus {font-size: 26.5px;}
+  /* a URI in code style, linked to its address: underlined on hover */
+  .code-link, .code-link:hover, .code-link:focus {text-decoration: none;}
+  .code-link:hover code, .code-link:focus code {text-decoration: underline;}
   .label-xs {font-size: 10px;}
+  /* entities marked owl:deprecated true (backlog #61) */
+  /* !important: the tree and sidebar links set their own text-decoration */
+  .deprecated {text-decoration: line-through !important; opacity: 0.6;}
   .label-dark {background: #2c3e50; color: white; padding: 1px;}
   .margin50 {margin-top: 50px; margin-bottom: 50px;}
 
@@ -209,9 +215,6 @@
     <!-- Begin page content -->
     <div class="container" id="page-content-wrapper">
 
-      {% if 0 %}
-      <button id="menu-toggle" type="button" name="button" class="btn btn-xs btn-default margin-bottom-50" style="margin-top: 20px;">Toggle sidebar</button>
-      {% endif %}
 
 	{% block bodycontent %}
 

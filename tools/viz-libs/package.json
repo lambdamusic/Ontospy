@@ -1,0 +1,12 @@
+{
+  "name": "ontospy-viz-libs",
+  "private": true,
+  "description": "Builds the JavaScript bundle of the 3D network visualization (see build.sh)",
+  "dependencies": {
+    "three": "0.186.1",
+    "d3-force-3d": "3.0.6"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

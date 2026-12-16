@@ -529,23 +529,46 @@ def printGenericTree(element,
                          TYPE_MARGIN)
 
 
+def languageRank(tag, prefLanguage="en"):
+    """
+    how well a language tag matches prefLanguage, for choosing labels and descriptions:
+    0 the same tag, 1 the same language in another region (en-US or en-GB for en, and en
+    for en-US), 2 no tag, 3 another language. Tags are compared ignoring case (BCP 47).
+    """
+    tag = (tag or "").lower()
+    pref = (prefLanguage or "").lower()
+    if not tag:
+        return 2
+    if pref and tag == pref:
+        return 0
+    if pref and tag.split("-")[0] == pref.split("-")[0]:
+        return 1
+    return 3
+
+
 def stringsByLanguage(literalEntities, prefLanguage="en"):
     """
     from a list of literals, returns the best group, sorted: the ones in prefLanguage,
-    else the untagged ones, else all of them.
+    else the ones in a regional variant of it (eg en-US for en), else the untagged ones,
+    else all of them (see `languageRank`).
 
     Sorted because rdflib returns values in an order that varies with PYTHONHASHSEED,
-    so the result would otherwise change from run to run (#53)
+    so the result would otherwise change from run to run (#53). Regional variants are
+    sorted by tag first, so en-GB comes before en-US.
     """
     # getattr default: values can be URIs, eg rdfs:comment <http://...> (#142)
     def lang(x):
         return getattr(x, 'language', None) or ""
 
-    for group in ([x for x in literalEntities if prefLanguage and lang(x) == prefLanguage],
-                  [x for x in literalEntities if not lang(x)]):
-        if group:
-            return sorted(group, key=str)
-    return sorted(literalEntities, key=lambda x: (str(x), lang(x)))
+    def key(x):
+        return (lang(x).lower(), str(x))
+
+    if not literalEntities:
+        return []
+    best = min(languageRank(lang(x), prefLanguage) for x in literalEntities)
+    if best == 3:
+        return sorted(literalEntities, key=lambda x: (str(x), lang(x)))
+    return sorted([x for x in literalEntities if languageRank(lang(x), prefLanguage) == best], key=key)
 
 
 def firstStringInList(literalEntities, prefLanguage="en"):

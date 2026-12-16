@@ -28,6 +28,7 @@ VIZ_CLASSES = {
 	"d3-dendogram": ("viz_d3dendogram", "Dataviz"),
 	"d3-bubble-chart": ("viz_d3bubble_chart", "Dataviz"),
 	"d3-pack-hierarchy": ("viz_d3pack_hierarchy", "Dataviz"),
+	"network-3d": ("viz_network_3d", "Dataviz"),
 }
 
 
@@ -59,9 +60,12 @@ def test_build_with_individuals(pizza, viz_index, viz_id, tmp_path):
 
 
 def test_kept_visualizations():
-	"""#25: the six kept, with their --type numbers unchanged"""
+	"""#25: the six kept, with their --type numbers unchanged; #28: the 3D network
+	after them, as 12 (11 is kept for the parked 2D network)"""
+	from ..gendocs.actions import viz_number
 	assert [v for _, v in VIZ_TYPES] == ["html-simple", "html-complex", "markdown",
-		"d3-dendogram", "d3-bubble-chart", "d3-pack-hierarchy"]
+		"d3-dendogram", "d3-bubble-chart", "d3-pack-hierarchy", "network-3d"]
+	assert [viz_number(n) for n, _ in VIZ_TYPES] == [1, 2, 3, 4, 5, 6, 12]
 
 
 @pytest.mark.parametrize("choice,expected", [("1", 0), ("6", 5), (4, 3), (" 2 ", 1),
@@ -71,7 +75,7 @@ def test_select_visualization(choice, expected):
 	assert select_visualization(choice) == expected
 
 
-@pytest.mark.parametrize("choice", ["0", "-1", "11", "x", "", "d3-nope"])
+@pytest.mark.parametrize("choice", ["0", "-1", "13", "x", "", "d3-nope"])
 def test_select_visualization_invalid(choice, capsys):
 	"""#25: 0 and -1 used to pick the last vizs, by indexing the list from the end"""
 	with pytest.raises(SystemExit) as e:
@@ -91,9 +95,49 @@ def test_select_removed_visualization(choice, capsys):
 
 def test_ask_visualization_rejects_zero(monkeypatch):
 	"""#25: the interactive menu had the same bug: 0 picked the last viz"""
-	answers = iter(["0", "11", "4"])
+	answers = iter(["0", "13", "4"])
 	monkeypatch.setattr("builtins.input", lambda prompt="": next(answers))
 	assert ask_visualization() == 3
+
+
+def test_chooser_letters_ids_and_numbers(monkeypatch, capsys):
+	"""backlog #70: the interactive menu lists the vizs by group and ID, with a letter each;
+	a letter, an ID or a --type number picks one, and enter quits"""
+	from ..gendocs.actions import VISUALIZATIONS_LIST
+	ids = [v["ID"] for v in VISUALIZATIONS_LIST]
+	prompts = []
+	def answer(*values):
+		it = iter(values)
+		def fake(prompt=""):
+			prompts.append(prompt)
+			return next(it)
+		monkeypatch.setattr("builtins.input", fake)
+	answer("a")
+	assert ids[ask_visualization()] == "html-complex"  # the first listed
+	menu = prompts[-1]
+	assert menu.index("Documentation") < menu.index("a) html-complex") < menu.index("Interactive views")
+	assert "g) network-3d" in menu and "12" not in menu
+	answer("G")
+	assert ids[ask_visualization()] == "network-3d"
+	answer("markdown")
+	assert ids[ask_visualization()] == "markdown"
+	answer("2")
+	assert ids[ask_visualization()] == "html-complex"
+	answer("")
+	assert ask_visualization() == ""
+	answer("z", "7", "b")  # no such letter; a removed number; then html-simple
+	assert ids[ask_visualization()] == "html-simple"
+
+
+def test_showtypes_by_id(capsys):
+	"""backlog #70: --showtypes lists IDs by group, and the numbers in a note"""
+	from ..gendocs.actions import show_types
+	show_types()
+	out = capsys.readouterr()
+	text = out.out + out.err
+	assert text.index("Documentation") < text.index("html-complex") < text.index("Interactive views") < text.index("network-3d")
+	assert "--type html-complex" in text
+	assert "html-complex 2" in text and "network-3d 12" in text
 
 
 def test_html_single_not_too_wide(pizza, tmp_path):
@@ -271,6 +315,16 @@ ONTO_METADATA_TTL = """
 """
 
 
+def test_ontology_metadata_list():
+	"""backlog #67: an RDF list (eg Brick's creators) gives its items, not rdf:first/rdf:rest"""
+	data = ONTO_METADATA_TTL.replace("dcterms:creator [", "dcterms:contributor ( [ foaf:name \"Grace Hopper\" ] <http://example.org/bob> ) ;\n    dcterms:creator [")
+	meta = dict(Ontospy(data=data, rdf_format="turtle").all_ontologies[0].metadata())
+	contributors = meta["dcterms:contributor"]
+	assert [str(c) for c in contributors if not isinstance(c, dict)] == ["http://example.org/bob"]
+	assert [c["label"] for c in contributors if isinstance(c, dict)] == ["Grace Hopper"]
+	assert "rdf:first" not in str(meta)
+
+
 def test_ontology_metadata():
 	"""#23: the ontology's own properties, sorted, each once; blank nodes nested, not flattened"""
 	g = Ontospy(data=ONTO_METADATA_TTL, rdf_format="turtle")
@@ -292,8 +346,11 @@ def test_ontology_metadata_rendered(viz_id, tmp_path):
 	# the metadata entries, not eg the Turtle source some pages show too
 	entry = "* {}" if viz_id == "markdown" else "<dt>{}</dt>"
 	assert out.count(entry.format("dcterms:creator")) == 1
-	assert (out.index(entry.format("dcterms:creator")) < out.index(entry.format("owl:versionInfo"))
+	assert (out.index(entry.format("dcterms:creator")) < out.index(entry.format("dcterms:title"))
 		< out.index(entry.format("rdfs:label")))
+	assert "http://example.org/ada" in out  # a creator's homepage, nested
+	if viz_id != "markdown":  # a creator's name is its label, not repeated under it (backlog #67)
+		assert "<dt>foaf:name</dt>" not in out
 	import re
 	assert not re.search(r"\bn[0-9a-f]{32}b\d+\b", out), "a blank-node id is shown"
 
@@ -406,12 +463,13 @@ def test_viz_numbers(monkeypatch):
 	"""#21: a new viz can take a number above 10 (CONFIG.py), so that the numbers of the
 	vizs removed in 2.6 still fail with a message rather than picking the new one"""
 	from ..gendocs import actions
-	vizs = actions.VISUALIZATIONS_LIST + [{"ID": "new-viz", "Title": "New", "Number": 11}]
+	vizs = actions.VISUALIZATIONS_LIST + [{"ID": "new-viz", "Title": "New", "Number": 13}]
 	monkeypatch.setattr(actions, "VISUALIZATIONS_LIST", vizs)
-	assert [actions.viz_number(n) for n in range(len(vizs))] == [1, 2, 3, 4, 5, 6, 11]
-	assert actions._viz_index("11") == actions._viz_index("new-viz") == 6
+	assert [actions.viz_number(n) for n in range(len(vizs))] == [1, 2, 3, 4, 5, 6, 12, 13]
+	assert actions._viz_index("13") == actions._viz_index("new-viz") == 7
 	assert actions._viz_index("7") is None
-	assert actions._viz_index("12") is None
+	assert actions._viz_index("11") is None
+	assert actions._viz_index("14") is None
 
 
 def test_html_multi_sidebar(pizza, tmp_path):
@@ -488,24 +546,39 @@ def test_html_multi_multimodel(pizza, tmp_path):
 
 
 def test_html_multi_statistics_charts(pizza, tmp_path):
-	"""the statistics page draws the hierarchy and the density of classes and properties
-	as in the D3 vizs, with the basics of each entity for a drawer; d3 is copied with the
-	static files"""
+	"""the landing page draws the hierarchy, the Statistics page the density, of classes
+	and properties, as in the D3 vizs, with the basics of each entity for a drawer (backlog
+	#62); d3 is copied with the static files"""
 	import json, re
 	build_visualization(pizza, [n for n, v in VIZ_TYPES if v == "html-complex"][0], path=str(tmp_path))
-	page = (tmp_path / "statistics.html").read_text(encoding="utf-8")
-	assert "libs/d3-v7/d3.v7.min.js" in page
+	page = (tmp_path / "index.html").read_text(encoding="utf-8")
+	stats = (tmp_path / "statistics.html").read_text(encoding="utf-8")
+	assert "libs/d3-v7/d3.v7.min.js" in page and "libs/d3-v7/d3.v7.min.js" in stats
 	assert (tmp_path / "static" / "libs" / "d3-v7" / "d3.v7.min.js").exists()
-	assert 'id="chart-pack-classes"' in page and 'id="chart-bubble-properties"' in page
+	assert 'id="chart-pack-classes"' in page and 'id="chart-bubble-' not in page
+	assert 'id="chart-bubble-properties"' in stats and 'id="chart-pack-' not in stats
 	assert 'id="chart-pack-concepts"' not in page  # pizza has no SKOS concepts
+	# each page has the data of its own chart only
+	data = json.loads(re.search(r"var data = (\{\".*\});\n", page).group(1))
+	assert set(data["classes"]) == {"pack", "pack_nodes"}
+	assert set(json.loads(re.search(r"var data = (\{\".*\});\n", stats).group(1))["classes"]) == {"bubble"}
 	info = json.loads(re.search(r"var info = (.*);\n", page).group(1))
 	veneziana = [c for c in pizza.all_classes if c.qname == "pizza.owl:Veneziana"][0]
-	title, qname, slug, description, parents, children = info["classes"][str(veneziana.id)]
+	title, qname, slug, description, parents, children, uri, label = info["classes"][str(veneziana.id)]
 	assert (title, qname, slug) == (veneziana.title, veneziana.qname, veneziana.slug)
 	assert sorted(parents) == sorted(p.id for p in veneziana.parents())
+	assert uri == "http://www.co-ode.org/ontologies/pizza/pizza.owl#Veneziana"  # pizza.owl: doesn't expand
+	# a URI in code style links to its address, in a new tab
+	assert re.search(r'<dd><a href="(http[^"]+)" class="code-link" target="_blank" rel="noopener"><code>\1</code></a></dd>', page)
+	# the drawer's links move the charts (backlog #68)
+	assert "function focusCharts" in page and "return {select: select};" in page
 	assert "toplayerChart" not in page
-	# the number of triples, without a chart
-	assert "{:,}".format(pizza.triplesCount()) in page and "triplesStats" not in page
+	# the number of triples, without a chart, and the entity types, on the Statistics page
+	assert "{:,}".format(pizza.triplesCount()) in stats and "triplesStats" not in stats
+	assert 'id="entitiesBarChart"' in stats
+	# pizza's default namespace has an empty prefix, shown as ":" (backlog #62)
+	assert '<span class="label label-info">:</span>' in page
+	assert '<span class="label label-info"></span>' not in page
 
 
 def test_html_multi_statistics_pack_limit(pizza, monkeypatch):
@@ -517,3 +590,86 @@ def test_html_multi_statistics_pack_limit(pizza, monkeypatch):
 	assert pack is not None and nodes > len(pizza.all_classes)  # the root, and repeats
 	charts = {key: (pack, nodes) for key, _, _, pack, nodes in viz_html_multi.statistics_charts(pizza, max_pack_nodes=50)}
 	assert charts["classes"] == (None, nodes)
+
+
+# ===========
+# NETWORK VIZS (#28)
+# ===========
+
+NETWORK_VIZS = ["network-3d"]
+
+
+def _network_data(path):
+	import json
+	js = (path / "network-data.js").read_text(encoding="utf-8")
+	assert js.startswith("var NETWORK_DATA = ")
+	return json.loads(js[len("var NETWORK_DATA = "):].rstrip().rstrip(";"))
+
+
+def test_network_data():
+	"""#28: classes, then instances, read from the graph even when individuals aren't
+	extracted; edges as flat lists of node positions"""
+	from ..gendocs.network_data import build_network_data
+	g = Ontospy(TEST_RDF_FOLDER + "pizza.ttl")
+	assert not g.all_individuals
+	d = build_network_data(g)
+	nc = len(d["classes"])
+	assert nc == len(g.all_classes)
+	labels = [x[0] for x in d["instances"]]
+	assert "Italy" in labels
+	italy = nc + labels.index("Italy")
+	country = [x[2] for x in d["classes"]].index("pizza.owl:Country")
+	types = list(zip(d["type"][::2], d["type"][1::2]))
+	assert (italy, country) in types
+	# subClassOf edges: one per parent
+	assert len(d["sub"]) == 2 * sum(len(c.parents()) for c in g.all_classes)
+	assert d["instances_total"] == len(d["instances"])
+
+
+def test_network_data_links_and_limit():
+	"""#28: links between instances, through their properties; above max_instances, a
+	sample across the classes"""
+	from ..gendocs.network_data import build_network_data
+	g = Ontospy(data="""
+		@prefix ex: <http://example.org/> .
+		@prefix owl: <http://www.w3.org/2002/07/owl#> .
+		@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+		ex:Person a owl:Class . ex:knows a owl:ObjectProperty ;
+			rdfs:domain ex:Person ; rdfs:range ex:Person .
+		ex:a a ex:Person ; rdfs:label "Ann" ; ex:knows ex:b .
+		ex:b a ex:Person ; ex:knows ex:c .
+		ex:c a ex:Person .
+		""", rdf_format="turtle")
+	d = build_network_data(g)
+	assert [x[0] for x in d["instances"]] == ["Ann", "b", "c"]
+	assert d["link"] == [1, 2, 0, 2, 3, 0]
+	assert d["props"][0][2] == "ex:knows"
+	assert d["dr"] == [0, 0, 0]
+	d = build_network_data(g, max_instances=2)
+	assert len(d["instances"]) == 2 and d["instances_total"] == 3
+
+
+@pytest.mark.parametrize("viz_id", NETWORK_VIZS)
+def test_network_build(pizza, viz_id, tmp_path):
+	"""#28: the data goes in network-data.js, the libraries are bundled, nothing is loaded
+	from the network"""
+	viz_index = [n for n, v in VIZ_TYPES if v == viz_id][0]
+	build_visualization(pizza, viz_index, path=str(tmp_path))
+	d = _network_data(tmp_path)
+	assert "Italy" in [x[0] for x in d["instances"]]
+	lib = {"network-3d": "three/three-bundle.min.js"}[viz_id]
+	assert (tmp_path / "static" / "libs" / lib).exists()
+	html = (tmp_path / "index.html").read_text(encoding="utf-8")
+	assert 'src="static/libs/%s"' % lib in html
+	assert 'src="network-data.js"' in html
+	assert "src=\"http" not in html and "src='http" not in html
+
+
+def test_network_build_no_classes(tmp_path):
+	"""#28: a graph with no classes (a SKOS scheme) still builds"""
+	g = Ontospy(TEST_RDF_FOLDER + "npg-article-types-ontology.ttl")
+	for viz_id in NETWORK_VIZS:
+		viz_index = [n for n, v in VIZ_TYPES if v == viz_id][0]
+		build_visualization(g, viz_index, path=str(tmp_path / viz_id))
+		d = _network_data(tmp_path / viz_id)
+		assert d["classes"] == [] and d["instances"] == []

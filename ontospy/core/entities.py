@@ -3,6 +3,7 @@
 
 from colorama import Fore, Style
 import rdflib
+import rdflib.collection
 from itertools import count
 # http://stackoverflow.com/questions/8628123/counting-instances-of-a-class
 
@@ -169,6 +170,13 @@ class RdfEntity(object):
             aPropURIRef = rdflib.URIRef(aPropURIRef)
         return list(self.rdflib_graph.objects(None, aPropURIRef))
 
+    @property
+    def deprecated(self):
+        """True if the entity is marked `owl:deprecated true` (backlog #61): as
+        "true"^^xsd:boolean, or a plain "true" as some vocabularies write it"""
+        return any(isinstance(v, rdflib.Literal) and str(v).strip().lower() == "true"
+                   for v in self.getValuesForProperty(rdflib.OWL.deprecated))
+
     def seeAlso(self):
         """The rdfs:seeAlso values for this entity, sorted"""
         return sorted(self.getValuesForProperty(rdflib.RDFS.seeAlso))
@@ -178,9 +186,10 @@ class RdfEntity(object):
         facility for extrating the best available label for an entity
 
         ..This checks RFDS.label, SKOS.prefLabel and finally the qname local component:
-        a label in prefLanguage, else an untagged one, else one in any language, with
-        RDFS.label before SKOS.prefLabel at each step. Ties are broken by sorting, so the
-        result is the same on every run (#53)
+        a label in prefLanguage, else one in a regional variant of it (en-US for en),
+        else an untagged one, else one in any language, with RDFS.label before
+        SKOS.prefLabel at each step (see `languageRank`). Ties are broken by sorting, so
+        the result is the same on every run (#53)
         """
 
         if not prefLanguage:
@@ -195,11 +204,11 @@ class RdfEntity(object):
         def lang(x):
             return getattr(x, 'language', None) or ""
 
-        for wanted in (prefLanguage, ""):
+        for rank in (0, 1, 2):
             for test in candidates:
-                group = [x for x in test if lang(x) == wanted]
+                group = [x for x in test if languageRank(lang(x), prefLanguage) == rank]
                 if group and not out:
-                    out = sorted(group, key=str)[0]
+                    out = sorted(group, key=lambda x: (lang(x).lower(), str(x)))[0]
         if not out:
             for test in candidates:
                 if test and not out:
@@ -317,10 +326,16 @@ class Ontology(RdfEntity):
         seen = seen | {subject}
         props = {}
         for p, o in self.rdflib_graph.predicate_objects(subject):
-            if isinstance(o, rdflib.BNode):
-                o = {"properties": self._metadata_for(o, seen) if o not in seen else [],
-                     "label": self._bnode_label(o)}
-            props.setdefault(self._build_qname(p), []).append(o)
+            # an RDF list (eg Brick's creators) gives its items, not rdf:first / rdf:rest
+            if isinstance(o, rdflib.BNode) and (o, rdflib.RDF.first, None) in self.rdflib_graph:
+                items = list(rdflib.collection.Collection(self.rdflib_graph, o))
+            else:
+                items = [o]
+            for o in items:
+                if isinstance(o, rdflib.BNode):
+                    o = {"properties": self._metadata_for(o, seen) if o not in seen else [],
+                         "label": self._bnode_label(o)}
+                props.setdefault(self._build_qname(p), []).append(o)
         # values sorted as text, nested ones last
         return sorted((prop, sorted(values, key=lambda v: (isinstance(v, dict), str(v))))
                       for prop, values in props.items())

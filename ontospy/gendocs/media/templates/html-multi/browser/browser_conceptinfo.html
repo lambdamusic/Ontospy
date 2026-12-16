@@ -1,4 +1,5 @@
 {% extends "html-multi/base.html" %}
+{% from "html-multi/browser/family_tree.html" import family_tree %}
 
 
 {% block navbar %}
@@ -41,6 +42,7 @@
          <h1>
 {#                Concept: #}
              {{each.title}}
+      {% if each.deprecated %}<small class="label label-warning label-xs" title="owl:deprecated">deprecated</small>{% endif %}
              {% if not each.children()  %}
                  <small class="label label-info label-xs ">leaf node</small>
                {% endif %}
@@ -52,54 +54,7 @@
 
 
 
-            <div class="tree-container">
-            <div class="tree">
-                <ul>
-                    {% if each.parents() %}
-
-                        {% for s in each.parents() %}
-
-                        <li>
-
-                          <a href="{{s.slug}}.html" title="'{{s.bestLabel()}}'{% if s.bestDescription() %} - {{s.bestDescription()|truncatewords(20)}}{% endif %}">{{s.title}}</a>
-
-                          <ul>
-
-                            <li><a style="font-weight: bold;" title="'{{each.bestLabel()}}'{% if each.bestDescription() %} - {{each.bestDescription()|truncatewords(20)}}{% endif %}">{{each.title}}</a>
-                            {% if each.children()  %}
-                                <ul>
-                                  {% for s in each.children() %}<li><a href="{{s.slug}}.html" title="'{{s.bestLabel()}}'{% if s.bestDescription() %} - {{s.bestDescription()|truncatewords(20)}}{% endif %}">{{s.title}}</a></li>{% endfor %}
-                                </ul>
-                            {% endif %}
-                              </li>
-
-                          </ul>
-
-                          </li>
-                        {% endfor %}
-
-                    {% else %}
-
-                        <li><a href="entities-tree-properties.html">skos:Concept</a>
-
-                          <ul>
-                            <li><a style="font-weight: bold;" title="'{{each.bestLabel()}}'{% if each.bestDescription() %} - {{each.bestDescription()|truncatewords(20)}}{% endif %}">{{each.title}}</a>
-
-                            {% if each.children()  %}
-                                <ul>
-                                  {% for s in each.children() %}<li><a href="{{s.slug}}.html" title="'{{s.bestLabel()}}'{% if s.bestDescription() %} - {{s.bestDescription()|truncatewords(20)}}{% endif %}">{{s.title}}</a></li>{% endfor %}
-                                </ul>
-                            {% endif %}
-                              </li>
-
-                          </ul>
-
-                        </li>
-                    {% endif %}
-
-                </ul>
-            </div>
-            </div>
+            {{ family_tree(each, each.parents(), each.children(), "skos:Concept", "entities-tree-concepts.html") }}
 
 
 
@@ -111,7 +66,7 @@
              </div>
              <div class="panel-body">
 
-                 <code>{{each.uri}}</code>
+                 <a href="{{each.uri}}" class="code-link" target="_blank" rel="noopener"><code>{{each.uri}}</code></a>
              </div>
            </div>
             </div></div>
@@ -165,7 +120,7 @@
               <ul class="entity-list">
 
             {% if each.ancestors() %}
-                    {% for s in each.ancestors() %}<li><a href="{{s.slug}}.html">{{s.title}}</a></li>{% endfor %}
+                    {% for s in each.ancestors() %}<li><a href="{{s.slug}}.html"{% if s.deprecated %} class="deprecated"{% endif %}>{{s.title}}</a></li>{% endfor %}
             {% else %}
                 <li>owl:Thing</li>
             {% endif %}

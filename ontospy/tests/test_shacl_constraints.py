@@ -9,6 +9,10 @@ $ pytest ontospy/tests/test_shacl_constraints.py
 
 """
 
+import re
+
+from rdflib import SH
+
 from .. import Ontospy
 from ..gendocs.actions import build_visualization
 from ..gendocs.CONFIG import VISUALIZATIONS_LIST
@@ -175,3 +179,58 @@ def test_markdown_shapes(tmp_path):
 		assert len(rows) >= 3
 		for row in rows:
 			assert row.replace("\\|", "").count("|") == columns + 1, row
+
+
+BLANK_SHAPES_TTL = """
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix b: <http://example.org/b#> .
+
+b:PersonShape a sh:NodeShape ;
+    sh:targetClass b:Person ;
+    sh:property [ a sh:PropertyShape ; sh:path b:name ; sh:minCount 1 ] ,
+                [ a sh:PropertyShape ; sh:path b:name ; sh:maxCount 2 ] ;
+    sh:node [ a sh:NodeShape ; sh:closed true ] ;
+    sh:or ( [ a sh:PropertyShape ; sh:path b:email ] [ a sh:PropertyShape ; sh:path b:phone ] ) ;
+    sh:not [ sh:class b:Robot ] , [ sh:class b:Alien ] .
+
+[] a sh:NodeShape ; sh:targetClass b:Thing ; sh:nodeKind sh:IRI .
+"""
+
+
+def test_blank_node_shapes_named_the_same_on_every_parse(tmp_path):
+	"""backlog #46: a shape that is a blank node is named after the shape that points at
+	it and its path, not after rdflib's blank-node id, new on every parse"""
+	def names(g):
+		return [(s.slug, s.qname, s.bestLabel()) for s in g.all_shapes]
+
+	g = Ontospy(data=BLANK_SHAPES_TTL, rdf_format="turtle")
+	again = Ontospy(data=BLANK_SHAPES_TTL, rdf_format="turtle")
+	assert names(g) == names(again)
+	slugs = {slug: qname for slug, qname, _ in names(g)}
+	assert slugs["shape-bpersonshape-bname"] == "b:PersonShape › b:name"
+	assert slugs["shape-bpersonshape-bname-2"] == "b:PersonShape › b:name (2)"
+	assert slugs["shape-bpersonshape-shnode"] == "b:PersonShape › sh:node"
+	assert slugs["shape-bpersonshape-shor-bemail"] == "b:PersonShape › sh:or › b:email"
+	assert slugs["shape-bpersonshape-shor-bphone"] == "b:PersonShape › sh:or › b:phone"
+	assert len([s for s in slugs if s.startswith("shape-anon-")]) == 1  # nothing points at it
+	# the two b:name shapes are told apart by their content, not by parse order
+	def min_count_first(g):
+		shape = next(s for s in g.all_shapes if s.slug == "shape-bpersonshape-bname")
+		return (shape.uri, SH.minCount, None) in g.rdflib_graph
+	assert min_count_first(g) == min_count_first(again)
+	ids = [s.id for s in g.all_shapes]
+	assert ids == sorted(ids)  # ids in name order
+
+	build_visualization(g, HTML_MULTI, path=str(tmp_path))
+	page = (tmp_path / "shape-bpersonshape-bname.html").read_text(encoding="utf-8")
+	assert "A blank node: this shape has no URI." in page
+	assert not any(str(s.uri) in (tmp_path / "sidebar.js").read_text(encoding="utf-8")
+				   for s in g.all_shapes if s.is_Bnode)
+	shape = (tmp_path / "shape-bpersonshape.html").read_text(encoding="utf-8")
+	assert shape.index("b:Alien") < shape.index("b:Robot")  # sh:not values sorted
+
+	build_visualization(g, HTML_SINGLE, path=str(tmp_path / "single"))
+	page = (tmp_path / "single" / "index.html").read_text(encoding="utf-8")
+	assert 'name="shape-b:PersonShape › b:name"' in page
+	assert set(re.findall(r'href="#([^"]+)"', page)) <= set(re.findall(r'name="([^"]+)"', page)) | {"a-z", "toc"}

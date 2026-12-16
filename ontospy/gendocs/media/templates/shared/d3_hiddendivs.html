@@ -17,7 +17,7 @@
 
 {# the URI, label, description and rdfs:seeAlso of an entity #}
 {% macro basics(each) -%}
-	<p><b class="section-title">URI: </b><code>{{each.uri}}</code></p>
+	<p><b class="section-title">URI: </b><a href="{{each.uri}}" class="code-link" target="_blank" rel="noopener"><code>{{each.uri}}</code></a></p>
 	{% if each.bestLabel() %}
 		<p><b class="section-title">Label: </b>{{each.bestLabel()|capfirst}}</p>
 	{% endif %}
@@ -88,7 +88,7 @@
 		<b class="section-title">Namespaces:</b>
 		<table class="panel-table">
 		{% for prefix, uri in namespaces %}
-			<tr><td>{{prefix|default(":")}}</td><td><code>{{uri}}</code></td></tr>
+			<tr><td>{{prefix|default(":")}}</td><td><a href="{{uri}}" class="code-link" target="_blank" rel="noopener"><code>{{uri}}</code></a></td></tr>
 		{% endfor %}
 		</table>
 	{% endif %}
