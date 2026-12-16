@@ -68,6 +68,14 @@
 		text-decoration: underline;
 	}
 
+	#level-menu { display: inline-block; position: relative; }
+	#level-menu summary { cursor: pointer; padding: 1px 6px; border: 1px solid #aaa; border-radius: 3px; list-style: none; }
+	#level-menu summary::after { content: " \25BE"; }
+	#level-menu .level-list { position: absolute; z-index: 20; background: #fff; border: 1px solid #ccc;
+		border-radius: 3px; padding: 6px 10px; margin-top: 2px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
+	#level-menu .level-list label { display: block; font-weight: normal; margin: 2px 0; }
+	#level-menu .level-list a { display: block; margin-bottom: 4px; }
+
 	#net-help {
 		position: absolute;
 		left: 8px;
@@ -89,13 +97,17 @@
 				<option value="sphere">Sphere</option>
 				<option value="force">Force-directed</option>
 			</select>
-			<select id="level-only" title="Only the classes of one level of the class tree, and their instances">
-				<option value="-1">All levels</option>
-			</select>
+			<details id="level-menu" title="Only the classes of some levels of the class tree, and their instances">
+				<summary>All levels</summary>
+				<div class="level-list">
+					<a href="#" id="level-all">All levels</a>
+				</div>
+			</details>
 			<button type="button" id="layout-stop" disabled>Stop</button>
 			<label><input type="checkbox" id="show-labels" checked> Labels</label>
 			<label><input type="checkbox" id="auto-rotate"> Rotate</label>
 			<button type="button" id="zoom-fit" title="Zoom to show everything">Fit</button>
+			<button type="button" id="focus-button" title="Show only the selected node and what is around it (F)" disabled>Focus</button>
 		</fieldset>
 {% endblock extra_controls %}
 
@@ -272,8 +284,8 @@
 	Object.keys(NET_COLORS).forEach(function(k) { COLOR[k] = new THREE.Color(NET_COLORS[k]); });
 	var GREY = new THREE.Color("#dddddd");
 
-	// in the Levels layout the classes go from dark red at the top level to orange at the
-	// deepest
+	// the classes are coloured by their level in the class tree, from dark red at the top
+	// to orange at the deepest, in every layout but Layers (T-box above, A-box below)
 	var LEVEL_COLORS = [];
 	for (var l = 0; l <= NET_TREE.maxDepth; l++) {
 		var t = NET_TREE.maxDepth ? l / NET_TREE.maxDepth : 0;
@@ -288,7 +300,7 @@
 		var col = colorAttr.array, size = sizeAttr.array;
 		for (var n = 0; n < NN; n++) {
 			var c = !isClass(n) ? COLOR.instance :
-				mode === "levels" ? LEVEL_COLORS[NET_TREE.depth[n]] : COLOR["class"];
+				mode !== "layers" ? LEVEL_COLORS[NET_TREE.depth[n]] : COLOR["class"];
 			if (neighbours && !neighbours.has(n)) c = GREY;
 			col[3 * n] = c.r; col[3 * n + 1] = c.g; col[3 * n + 2] = c.b;
 			size[n] = netVisible[n] ? baseSizes[n] * (n === selected ? 1.6 : 1) : 0;
@@ -370,7 +382,44 @@
 		paintNodes();
 		updateHighlightEdges();
 		updateLabelSet();
+		updateFocusButton();
 	}
+
+	// ---- Focus (the button, F): the selected node, or the one in the side panel; with
+	// the graph focused and nothing else selected, the whole graph again
+
+	var focusButton = document.getElementById("focus-button");
+	function focusTarget() {
+		var n = netPanelNode();
+		if (n < 0) n = selected;
+		return n >= 0 && n !== netState.focus ? n : -1;
+	}
+	function updateFocusButton() {
+		var n = focusTarget();
+		if (n >= 0) {
+			focusButton.textContent = "Focus";
+			focusButton.title = "Show only " + nodeLabel(n) + " and what is around it (F)";
+			focusButton.disabled = false;
+		} else {
+			focusButton.textContent = netState.focus !== null ? "Show all" : "Focus";
+			focusButton.title = netState.focus !== null ? "Show the whole graph again (F)" : "Select a node to focus on it";
+			focusButton.disabled = netState.focus === null;
+		}
+	}
+	function focusAction() {
+		var n = focusTarget();
+		if (n >= 0) netFocus(n);
+		else if (netState.focus !== null) netFocus(-1);
+	}
+	focusButton.addEventListener("click", focusAction);
+	// the panel opened, closed or moved to another node
+	new MutationObserver(updateFocusButton).observe(document.body, {attributes: true, attributeFilter: ["class", "data-panel"]});
+	document.addEventListener("keydown", function(e) {
+		if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey &&
+				!/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) {
+			focusAction();
+		}
+	});
 
 	// ---- camera
 
@@ -396,7 +445,7 @@
 		var radius = Math.max(50, Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2);
 		var dist = radius / Math.sin(camera.fov * Math.PI / 360) * 0.9;
 		// all the Levels seen more from the side, so that their planes don't overlap
-		var offset = new THREE.Vector3(0, mode === "levels" && levelOnly < 0 ? 0.3 : 0.8, 1).normalize().multiplyScalar(dist);
+		var offset = new THREE.Vector3(0, mode === "levels" && levelSet === null ? 0.3 : 0.8, 1).normalize().multiplyScalar(dist);
 		camera.near = Math.max(0.5, dist / 1000);
 		camera.far = dist * 20;
 		camera.updateProjectionMatrix();
@@ -498,8 +547,9 @@
 				// of them again)
 				el.className += " level";
 				el.style.color = "#" + LEVEL_COLORS[i].getHexString();
-				el.title = levelOnly === i ? "Show all the levels" : "Show this level alone";
-				el.addEventListener("click", function() { setLevelOnly(levelOnly === i ? -1 : i); });
+				el.title = levelSet === null ? "Show this level alone" :
+					levelSet.has(i) ? "Hide this level" : "Show this level too";
+				el.addEventListener("click", function() { toggleLevel(i); });
 			}
 			labelsDiv.appendChild(el);
 			planeLabels.push({el: el, x: -e, y: plane.y, z: 0});
@@ -586,40 +636,80 @@
 		if (refit) fitView(true);
 	}
 
+	// the key: the Classes swatch, a gradient when they are coloured by level
+	function updateClassSwatch() {
+		var swatch = document.getElementById("show-classes").parentNode.querySelector(".swatch");
+		var byLevel = mode !== "layers" && LEVEL_COLORS.length > 1;
+		swatch.style.background = !byLevel ? NET_COLORS["class"] :
+			"linear-gradient(to right, #" + LEVEL_COLORS.map(function(c) { return c.getHexString(); }).join(", #") + ")";
+		swatch.title = byLevel ? "Coloured by level in the class tree, from the top (dark red) to the deepest (orange)" : "";
+	}
+
 	modeSelect.addEventListener("change", function() {
 		mode = modeSelect.value;
+		updateClassSwatch();
 		paintNodes();
 		applyLayout(true);
 	});
 
-	// ---- one level of the class tree alone: its classes and their instances
+	// ---- some levels of the class tree: their classes and their instances. levelSet is
+	// null for all the levels, else the set of the levels shown
 
-	var levelOnly = -1, levelSelect = document.getElementById("level-only");
-	for (var l = 0; l <= NET_TREE.maxDepth; l++) {
-		var opt = document.createElement("option");
-		opt.value = l;
-		opt.textContent = "Level " + (l + 1) + (l === 0 ? " (top)" : "");
-		levelSelect.appendChild(opt);
-	}
-	if (!NET_TREE.maxDepth) levelSelect.style.display = "none";
+	var levelSet = null, levelMenu = document.getElementById("level-menu");
+	var levelBoxes = [];
+	(function() {
+		var list = levelMenu.querySelector(".level-list");
+		for (var l = 0; l <= NET_TREE.maxDepth; l++) {
+			var label = document.createElement("label");
+			label.innerHTML = "<input type='checkbox' value='" + l + "' checked> <span class='swatch' style='background: #" +
+				LEVEL_COLORS[l].getHexString() + "'></span>Level " + (l + 1) + (l === 0 ? " (top)" : "");
+			list.appendChild(label);
+			levelBoxes.push(label.firstChild);
+			label.firstChild.addEventListener("change", function() {
+				var set = new Set();
+				levelBoxes.forEach(function(b) { if (b.checked) set.add(+b.value); });
+				setLevels(set.size === levelBoxes.length || set.size === 0 ? null : set);
+			});
+		}
+		if (!NET_TREE.maxDepth) levelMenu.style.display = "none";
+		document.getElementById("level-all").addEventListener("click", function(e) {
+			e.preventDefault();
+			setLevels(null);
+		});
+		// closes when clicking elsewhere
+		document.addEventListener("click", function(e) {
+			if (!levelMenu.contains(e.target)) levelMenu.open = false;
+		});
+	})();
 
 	function netExtraFilter(vis) {
-		if (levelOnly < 0) return;
+		if (levelSet === null) return;
 		var n, onLevel = new Uint8Array(NN);
-		for (n = 0; n < NC; n++) if (NET_TREE.depth[n] === levelOnly) onLevel[n] = 1;
+		for (n = 0; n < NC; n++) if (levelSet.has(NET_TREE.depth[n])) onLevel[n] = 1;
 		for (n = NC; n < NN; n++) {
 			if (nodeTypes[n] && nodeTypes[n].some(function(c) { return onLevel[c]; })) onLevel[n] = 1;
 		}
 		for (n = 0; n < NN; n++) if (!onLevel[n]) vis[n] = 0;
 	}
 
-	function setLevelOnly(l) {
-		levelOnly = l;
-		levelSelect.value = l;
+	function setLevels(set) {
+		levelSet = set;
+		levelBoxes.forEach(function(b) { b.checked = set === null || set.has(+b.value); });
+		var names = set === null ? [] : Array.from(set).sort(function(a, b) { return a - b; }).map(function(l) { return l + 1; });
+		levelMenu.querySelector("summary").textContent = set === null ? "All levels" :
+			(names.length === 1 ? "Level " : "Levels ") + names.join(", ");
 		netReadFilters();
 		netRedraw();
 	}
-	levelSelect.addEventListener("change", function() { setLevelOnly(+levelSelect.value); });
+
+	// a level's name on its plane: with all the levels shown, that level alone; else it
+	// is added to the levels shown, or taken away
+	function toggleLevel(l) {
+		if (levelSet === null) return setLevels(new Set([l]));
+		var set = new Set(levelSet);
+		if (set.has(l)) set.delete(l); else set.add(l);
+		setLevels(set.size === 0 || set.size === levelBoxes.length ? null : set);
+	}
 	stopButton.addEventListener("click", stopForce);
 	document.getElementById("zoom-fit").addEventListener("click", function() { fitView(true); });
 	document.getElementById("show-labels").addEventListener("change", updateLabelSet);
@@ -633,6 +723,7 @@
 
 	function netRedraw() {
 		selected = -1; neighbours = null;
+		updateFocusButton();
 		buildEdges();
 		edgeMaterial.opacity = edgeOpacity();
 		paintNodes();
@@ -676,12 +767,14 @@
 	});
 	renderer.domElement.addEventListener("pointerup", function(event) {
 		if (!downAt || Math.hypot(event.clientX - downAt[0], event.clientY - downAt[1]) > 4) return;
+		// a click selects a node, a second click on it opens it in the side panel; with
+		// the panel open, a click on another node shows that one in it
 		var n = pick(event);
-		if (n >= 0) {
+		if (n < 0) netSelect(-1);
+		else if (n === selected) netOpen(n);
+		else {
 			netSelect(n);
-			netOpen(n);
-		} else {
-			netSelect(-1);
+			if (document.body.classList.contains("panel-open")) netOpen(n);
 		}
 	});
 

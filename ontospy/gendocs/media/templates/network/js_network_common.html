@@ -212,6 +212,13 @@
 		vis.fill(0);
 		if (netState.focus === null) {
 			vis.fill(1);
+		} else if (!isClass(netState.focus)) {
+			// an instance: it, and the nodes it is linked to by the edges shown
+			var f = netState.focus;
+			vis[f] = 1;
+			netForEachEdge(function(kind, s, t) {
+				if (s === f) vis[t] = 1; else if (t === f) vis[s] = 1;
+			}, true);
 		} else {
 			// the class, its subclasses (all of them, not only the tree's) and their instances
 			var stack = [netState.focus];
@@ -366,8 +373,9 @@
 	}
 
 	function netClassExtraHtml(c) {
-		var inst = classInstances[c], html = "<hr><p class='net-focus'><a href=\"javascript:netFocusClass(" + c + ");\" class='greylink'>Focus the graph on this class</a></p>";
+		var inst = classInstances[c], html = "";
 		if (!inst.length) return html;
+		html += "<hr>";
 		html += "<b class='section-title'>Instances (" + inst.length.toLocaleString() + "):</b><ul class='net-list'>";
 		inst.slice(0, NET_PANEL_MAX).forEach(function(n) { html += "<li>" + netLink(n) + "</li>"; });
 		if (inst.length > NET_PANEL_MAX) html += "<li class='text-muted'>and " + (inst.length - NET_PANEL_MAX).toLocaleString() + " more</li>";
@@ -395,13 +403,47 @@
 		}
 		showpanel(id);
 		if (select) netSelect(n);
+		if (typeof updateFocusButton === "function") updateFocusButton();
 	}
 
-	function netFocusClass(c) {
-		document.getElementById("focus-class").value = c;
+	// the node shown in the side panel, or -1
+	function netPanelNode() {
+		if (!document.body.classList.contains("panel-open")) return -1;
+		var id = document.body.getAttribute("data-panel") || "";
+		if (id.indexOf("net-inst-") === 0) return +id.slice(9);
+		for (var c = 0; c < NC; c++) if (String(ND.classes[c][0]) === id) return c;
+		return -1;
+	}
+
+	// shows only a node and what is around it: for a class, its subclasses and their
+	// instances; for an instance, the nodes it is linked to. -1: the whole graph again
+	function netFocus(n) {
+		var select = document.getElementById("focus-class");
+		var old = document.getElementById("focus-instance");
+		if (old) old.remove();
+		if (n >= NC) {
+			var o = document.createElement("option");
+			o.id = "focus-instance";
+			o.value = n;
+			o.textContent = "Instance: " + nodeLabel(n);
+			select.insertBefore(o, select.options[1] || null);
+		}
+		select.value = n < 0 ? "" : n;
 		netReadFilters();
 		netRedraw();
 	}
+
+	// the panel's top bar: "F to focus" on the node it shows
+	(function() {
+		var bar = document.querySelector("#side-panel .panel-bar span");
+		if (!bar) return;
+		bar.innerHTML = "Press <kbd>ESC</kbd> to close &middot; <kbd>F</kbd> to <a href='#' id='panel-focus' title='Show only this node and what is around it'>focus</a>";
+		document.getElementById("panel-focus").addEventListener("click", function(e) {
+			e.preventDefault();
+			var n = netPanelNode();
+			if (n >= 0) netFocus(n);
+		});
+	})();
 
 	document.addEventListener("keydown", function(e) {
 		if (e.key === "Escape" && typeof netSelect === "function" && !document.body.classList.contains("panel-open")) {
