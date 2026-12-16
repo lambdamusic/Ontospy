@@ -33,12 +33,6 @@ VISUALIZATIONS_LIST = {
                            "Description": "@todo",
                        },
                        {
-                           "ID": "network-graph",
-                           "Title": "Network graph (classes and instances)",
-                           "Description": "Prototype, backlog #28",
-                           "Number": 11,
-                       },
-                       {
                            "ID": "network-3d",
                            "Title": "Network 3D (classes and instances)",
                            "Description": "Prototype, backlog #28",
@@ -48,6 +42,7 @@ VISUALIZATIONS_LIST = {
 
 # A viz's --type number is its position in the list above, from 1, unless it has a
 # "Number": new vizs take numbers above 10, so that the removed ones below aren't reused.
+# 11 is kept for network-graph, a 2D version of network-3d, parked on the network-viz branch.
 
 # Removed in 2.6 (backlog #25), by their former --type number: (ID, title). Their numbers
 # aren't reused for a release or two, so that a script asking for one fails clearly

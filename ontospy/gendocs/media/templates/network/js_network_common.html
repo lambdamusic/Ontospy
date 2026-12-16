@@ -22,7 +22,18 @@
 	};
 
 	function isClass(n) { return n < NC; }
-	function nodeLabel(n) { return n < NC ? ND.classes[n][1] : ND.instances[n - NC][0]; }
+	// a class's label, with its qname when another class has the same label (eg two
+	// "Action" in ODRL), and its qname alone when the label has no letter or digit (" ... ")
+	var CLASS_LABELS = (function() {
+		var key = function(l) { return l.trim().toLowerCase(); }, count = {};
+		ND.classes.forEach(function(c) { count[key(c[1])] = (count[key(c[1])] || 0) + 1; });
+		return ND.classes.map(function(c) {
+			if (!/[\p{L}\p{N}]/u.test(c[1])) return c[2];
+			return count[key(c[1])] > 1 && c[1] !== c[2] ? c[1] + " (" + c[2] + ")" : c[1];
+		});
+	})();
+
+	function nodeLabel(n) { return n < NC ? CLASS_LABELS[n] : ND.instances[n - NC][0]; }
 	function nodeName(n) { return n < NC ? ND.classes[n][2] : (ND.instances[n - NC][1] || ND.instances[n - NC][0]); }
 	function propLabel(p) { return ND.props[p][2]; }
 

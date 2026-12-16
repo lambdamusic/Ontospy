@@ -28,7 +28,6 @@ VIZ_CLASSES = {
 	"d3-dendogram": ("viz_d3dendogram", "Dataviz"),
 	"d3-bubble-chart": ("viz_d3bubble_chart", "Dataviz"),
 	"d3-pack-hierarchy": ("viz_d3pack_hierarchy", "Dataviz"),
-	"network-graph": ("viz_network_graph", "Dataviz"),
 	"network-3d": ("viz_network_3d", "Dataviz"),
 }
 
@@ -61,12 +60,12 @@ def test_build_with_individuals(pizza, viz_index, viz_id, tmp_path):
 
 
 def test_kept_visualizations():
-	"""#25: the six kept, with their --type numbers unchanged; #28: the network vizs
-	after them, as 11 and 12"""
+	"""#25: the six kept, with their --type numbers unchanged; #28: the 3D network
+	after them, as 12 (11 is kept for the parked 2D network)"""
 	from ..gendocs.actions import viz_number
 	assert [v for _, v in VIZ_TYPES] == ["html-simple", "html-complex", "markdown",
-		"d3-dendogram", "d3-bubble-chart", "d3-pack-hierarchy", "network-graph", "network-3d"]
-	assert [viz_number(n) for n, _ in VIZ_TYPES] == [1, 2, 3, 4, 5, 6, 11, 12]
+		"d3-dendogram", "d3-bubble-chart", "d3-pack-hierarchy", "network-3d"]
+	assert [viz_number(n) for n, _ in VIZ_TYPES] == [1, 2, 3, 4, 5, 6, 12]
 
 
 @pytest.mark.parametrize("choice,expected", [("1", 0), ("6", 5), (4, 3), (" 2 ", 1),
@@ -426,9 +425,10 @@ def test_viz_numbers(monkeypatch):
 	from ..gendocs import actions
 	vizs = actions.VISUALIZATIONS_LIST + [{"ID": "new-viz", "Title": "New", "Number": 13}]
 	monkeypatch.setattr(actions, "VISUALIZATIONS_LIST", vizs)
-	assert [actions.viz_number(n) for n in range(len(vizs))] == [1, 2, 3, 4, 5, 6, 11, 12, 13]
-	assert actions._viz_index("13") == actions._viz_index("new-viz") == 8
+	assert [actions.viz_number(n) for n in range(len(vizs))] == [1, 2, 3, 4, 5, 6, 12, 13]
+	assert actions._viz_index("13") == actions._viz_index("new-viz") == 7
 	assert actions._viz_index("7") is None
+	assert actions._viz_index("11") is None
 	assert actions._viz_index("14") is None
 
 
@@ -556,7 +556,7 @@ def test_html_multi_statistics_pack_limit(pizza, monkeypatch):
 # NETWORK VIZS (#28)
 # ===========
 
-NETWORK_VIZS = ["network-graph", "network-3d"]
+NETWORK_VIZS = ["network-3d"]
 
 
 def _network_data(path):
@@ -617,7 +617,7 @@ def test_network_build(pizza, viz_id, tmp_path):
 	build_visualization(pizza, viz_index, path=str(tmp_path))
 	d = _network_data(tmp_path)
 	assert "Italy" in [x[0] for x in d["instances"]]
-	lib = {"network-graph": "sigma-v3/sigma-bundle.min.js", "network-3d": "three/three-bundle.min.js"}[viz_id]
+	lib = {"network-3d": "three/three-bundle.min.js"}[viz_id]
 	assert (tmp_path / "static" / "libs" / lib).exists()
 	html = (tmp_path / "index.html").read_text(encoding="utf-8")
 	assert 'src="static/libs/%s"' % lib in html
