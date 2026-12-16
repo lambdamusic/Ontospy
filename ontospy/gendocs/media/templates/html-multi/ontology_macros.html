@@ -123,7 +123,7 @@
    ontology (the largest first; those defining no entities folded in one group), then the
    entities defined in none of them. On the landing page for one ontology, on the
    Ontologies page for several (backlog #62) #}
-{% macro ontologies_list(ontologies, elsewhere, heading=None) -%}
+{% macro ontologies_list(ontologies, elsewhere, heading=None, with_elsewhere=True) -%}
     {# the ones defining the most entities first; then the headers #}
     {% set defining = ontologies|selectattr("count")|sort(attribute="count", reverse=True)|list %}
     {% set headers = ontologies|rejectattr("count")|list %}
@@ -157,7 +157,13 @@
       {% endif %}
     {% endif %}
 
-    {% if ontologies and (elsewhere.values()|map("length")|sum) %}
+    {% if with_elsewhere and ontologies %}{{ elsewhere_panel(elsewhere) }}{% endif %}
+{%- endmacro %}
+
+
+{# the entities in none of the ontologies, if any #}
+{% macro elsewhere_panel(elsewhere) -%}
+    {% if elsewhere and (elsewhere.values()|map("length")|sum) %}
     <div class="panel panel-default ontology-panel" id="defined-elsewhere">
       <div class="panel-heading">
         <h3 class="panel-title">Defined elsewhere</h3>
@@ -200,6 +206,12 @@
       /* display: list-item brings back the disclosure triangle, which Bootstrap 3 hides */
       .ontology-panel summary, .ontologies-group > summary { display: list-item; cursor: pointer; }
       .ontologies-group > summary { margin: 30px 0 15px; font-size: 18px; }
+      /* a long panel cut short, fading out, with a "Show all" link (cap_script) */
+      .capped > .panel-body { max-height: var(--cap, 420px); overflow: hidden; position: relative; }
+      .capped > .panel-body::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 60px;
+        background: linear-gradient(to bottom, transparent, var(--panel-bg, #fff)); pointer-events: none; }
+      .cap-toggle { display: none; padding: 4px 15px 12px; }
+      .capped > .cap-toggle, .uncapped > .cap-toggle { display: block; }
     </style>
 {%- endmacro %}
 
@@ -224,6 +236,89 @@
         if (el.tagName == "DETAILS") el.open = true;
       }
       target.scrollIntoView();
+    }
+    window.addEventListener("hashchange", reveal);
+    reveal();
+  })();
+</script>
+{%- endmacro %}
+
+
+{# the panels matching `selector` cut short when long, with a link to show them in full;
+   on the home page (.home-grid rows), a panel alone in its column is cut level with the
+   column beside it #}
+{% macro cap_script(selector) -%}
+<script type="text/javascript">
+  (function() {
+    var panels = document.querySelectorAll({{ selector|tojson }});
+    panels.forEach(function(panel) {
+      // the fade ends in the panel's own background, whatever the theme
+      var bg = getComputedStyle(panel).backgroundColor;
+      if (bg && bg != "rgba(0, 0, 0, 0)") panel.style.setProperty("--panel-bg", bg);
+      var link = document.createElement("div");
+      link.className = "cap-toggle";
+      link.innerHTML = '<a href="#">Show all</a>';
+      panel.appendChild(link);
+      link.firstChild.addEventListener("click", function(e) {
+        e.preventDefault();
+        setCapped(panel, !panel.classList.contains("capped"));
+      });
+      panel.classList.add("capped");
+      // opening something inside (the Turtle source, a folded list) shows it in full
+      panel.addEventListener("toggle", function() { expand(panel); uneven(panel); }, true);
+      panel.querySelectorAll(".source-toggle").forEach(function(b) {
+        b.addEventListener("click", function() { expand(panel); });
+      });
+    });
+    // home page: a capped panel alone in its column takes the height of the column beside it
+    document.querySelectorAll(".home-grid").forEach(function(row) {
+      row.classList.add("measuring");
+      var cols = [].slice.call(row.children);
+      var heights = cols.map(function(c) { return c.getBoundingClientRect().height; });
+      cols.forEach(function(col, i) {
+        var own = col.querySelectorAll(":scope > .panel");
+        var extra = Math.max.apply(null, heights) - heights[i];
+        if (own.length == 1 && extra > 0) {
+          var body = own[0].querySelector(":scope > .panel-body");
+          own[0].style.setProperty("--cap", (body.clientHeight + extra) + "px");
+        }
+      });
+      row.classList.remove("measuring");
+    });
+    // no link for the panels short enough; those in a closed group are measured when it opens
+    function fit(panel) {
+      if (panel.classList.contains("uncapped") || !panel.offsetParent) return;
+      var body = panel.querySelector(":scope > .panel-body");
+      panel.classList.toggle("capped", body.scrollHeight > body.clientHeight + 1);
+    }
+    panels.forEach(fit);
+    document.querySelectorAll("details.ontologies-group").forEach(function(group) {
+      group.addEventListener("toggle", function() {
+        group.querySelectorAll(".capped, .ontology-panel:not(.uncapped)").forEach(function(p) {
+          if ([].indexOf.call(panels, p) >= 0) { p.classList.add("capped"); fit(p); }
+        });
+      });
+    });
+    function setCapped(panel, capped) {
+      panel.classList.toggle("capped", capped);
+      panel.classList.toggle("uncapped", !capped);
+      panel.querySelector(":scope > .cap-toggle a").textContent = capped ? "Show all" : "Show less";
+      uneven(panel);
+      if (capped) panel.scrollIntoView({block: "nearest"});
+    }
+    // home page: with a panel shown in full or a list opened, the others in its row keep their height
+    function uneven(panel) {
+      var row = panel.closest(".home-grid");
+      if (row) row.classList.toggle("uneven", !!row.querySelector(".uncapped, details[open]"));
+    }
+    function expand(panel) {
+      if (panel.classList.contains("capped")) setCapped(panel, false);
+    }
+    // a link to something inside a capped panel shows the panel in full
+    function reveal() {
+      var target = location.hash && document.getElementById(location.hash.slice(1));
+      var panel = target && target.closest(".capped");
+      if (panel && panel != target) { expand(panel); target.scrollIntoView(); }
     }
     window.addEventListener("hashchange", reveal);
     reveal();

@@ -79,8 +79,12 @@ def test_landing_and_ontologies_pages(tmp_path):
 	assert re.findall(r'<a href="ontologies.html#[^"]+"[^>]*>([^<]*)</a>', summary) == [
 		"Ships", "Ports", "All modules", "Defined elsewhere"]
 	assert 'class="panel panel-default ontology-panel"' not in index  # the panels: on the Ontologies page
-	# the ontologies; the namespaces and the metrics side by side; the hierarchy
-	assert index.index("Ontologies (3)") < index.index("Namespaces (") < index.index(">Metrics<") < index.index('id="chart-pack-classes"')
+	# two columns: the ontologies and the metrics, the namespaces beside them; then the hierarchy
+	grid = re.search(r'<div class="row home-grid">\s*<div class="col-md-7">(.*?)<div class="col-md-5">(.*?)</div>\s*</div>', index, re.S)
+	assert "Ontologies (3)" in grid.group(1) and ">Metrics<" in grid.group(1)
+	assert "Namespaces (" in grid.group(2)
+	assert index.index("Namespaces (") < index.index('id="chart-pack-classes"')
+	assert index.count('class="row home-grid"') == 1  # the entities defined elsewhere: a row of the summary
 	assert '<span class="label label-info"></span>' not in index  # no blank prefix badge
 
 	# the navbar: an Ontologies tab, Statistics at the end
@@ -128,6 +132,12 @@ def test_single_ontology_on_the_landing_page(tmp_path):
 	assert '<h3 class="panel-title">Ontology Metadata</h3>' in index and "<dt>URI</dt>" in index
 	assert re.findall(r'<h5 class="meta-group">(\w+)</h5>', index) == ["Metadata", "Defines"]  # no groups: one heading, then Defines
 	assert 'id="defined-elsewhere"' in index and "Note: an entity belongs" in index
+	# two rows of two columns: the metadata and the namespaces, the entities defined
+	# elsewhere and the metrics; then the hierarchy
+	rows = index.split('<div class="row home-grid">')[1:]
+	assert len(rows) == 2
+	assert 'id="ontology-' in rows[0] and "Namespaces (" in rows[0]
+	assert 'id="defined-elsewhere"' in rows[1] and ">Metrics<" in rows[1]
 	assert index.index('id="ontology-') < index.index('id="chart-pack-classes"')
 	assert 'href="ontologies.html"' not in index  # no tab
 	assert 'http-equiv="refresh" content="0; url=index.html"' in read(out, "ontologies.html")
@@ -182,3 +192,5 @@ def test_imports_versions_metadata_and_source(tmp_path):
 	# the source, hidden, shown by a button in the panel's heading
 	assert onto.count('class="btn btn-default btn-xs pull-right source-toggle"') == 2
 	assert '<div class="ontology-source" hidden><div class="highlight">' in onto
+	# the ontology panels cut at the same height, with a "Show all" link
+	assert 'document.querySelectorAll(".ontology-panel")' in onto
