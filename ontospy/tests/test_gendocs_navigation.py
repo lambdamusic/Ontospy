@@ -43,7 +43,7 @@ def read(folder, name):
 
 def tree_root(html):
 	"""The link at the root of the small tree at the top of an entity page"""
-	tree = re.search(r'<div class="tree">(.*?)</div>', html, re.S).group(1)
+	tree = re.search(r'<div class="family-tree">(.*?)<div class="ft-stem">', html, re.S).group(1)
 	return re.search(r'<a href="([^"]+)"', tree).group(1)
 
 
@@ -68,3 +68,25 @@ def test_navigation(tmp_path):
 	assert tree_root(read(out, "shape-exshipshape.html")) == "entities-tree-shapes.html"
 	assert tree_root(read(out, "class-exship.html")) == "entities-tree-classes.html"
 	assert tree_root(read(out, "individual-exvictory.html")) == "class-exship.html"
+
+
+def test_family_tree_several_parents(tmp_path):
+	"""backlog #43: the small tree shows each parent, the entity and each child once, in
+	three rows; a long row shows its first 20 entries and a Show all link"""
+	children = "\n".join("ex:C%02d rdfs:subClassOf ex:Person ." % i for i in range(30))
+	data = """
+@prefix ex: <http://example.org/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+ex:Agent a owl:Class . ex:Spatial a owl:Class . ex:Thing2 a owl:Class .
+ex:Person a owl:Class ; rdfs:subClassOf ex:Agent, ex:Spatial, ex:Thing2 .
+""" + children
+	g = Ontospy(data=data, rdf_format="turtle", verbose=False)
+	build_visualization(g, HTML_MULTI, path=str(tmp_path))
+	html = read(str(tmp_path), "class-experson.html")
+	tree = re.search(r'<div class="family-tree">(.*?)\n</div>', html, re.S).group(1)
+	assert tree.count(">ex:Person<") == 1
+	assert all(tree.count(">ex:%s<" % p) == 1 for p in ["Agent", "Spatial", "Thing2"])
+	assert tree.count('class="ft-extra"') == 10 and "Show all 30" in tree
+	assert 'width: 3000px' not in read(str(tmp_path), "static/custom/css/familytree.css")
+
